@@ -130,7 +130,7 @@ function HistoryScreen({ history, onDeleteSession }) {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 16 }}>
-          <span style={{ fontSize: 36, fontWeight: 800, color: '#111827' }}>{chartData[chartData.length - 1]}</span>
+          <span style={{ fontSize: 36, fontWeight: 800, color: '#0c0e12', fontFamily: "'Sora', sans-serif", letterSpacing: '-0.02em' }}>{chartData[chartData.length - 1]}</span>
           <span style={{ fontSize: 14, color: '#9ca3af' }}>lb</span>
           <span style={{ fontSize: 13, color: '#478dff', fontWeight: 700, background: '#eff6ff', padding: '2px 8px', borderRadius: 6 }}>
             {chartDelta >= 0 ? '+' : ''}{chartDelta} over {chartData.length} sessions

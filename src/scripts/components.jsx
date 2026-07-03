@@ -39,13 +39,13 @@ function WeekDots({ history, weekDone = [] }) {
         const color = DAY_COLORS[id];
         return (
           <div key={id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
-            <div style={{ width: 40, height: 40, borderRadius: '50%', background: done ? color : '#f3f4f6', border: done ? 'none' : '1.5px solid #e8eaed', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background 0.2s' }}>
+            <div style={{ width: 40, height: 40, borderRadius: '50%', background: done ? dayGradient(id) : color + '0d', border: done ? 'none' : `1.5px solid ${color}45`, display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background 0.2s', boxShadow: done ? `0 4px 12px ${color}40` : 'none' }}>
               {done
                 ? <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                : <span style={{ fontSize: 13, fontWeight: 700, color: '#9ca3af' }}>{id}</span>
+                : <span style={{ fontSize: 13, fontWeight: 800, color, fontFamily: "'Sora', sans-serif" }}>{id}</span>
               }
             </div>
-            <span style={{ fontSize: 10, color: '#9ca3af', fontWeight: 500 }}>{day.shortDay}</span>
+            <span style={{ fontSize: 10, color: done ? '#6b7280' : '#9ca3af', fontWeight: 600 }}>{day.shortDay}</span>
           </div>
         );
       })}
@@ -53,11 +53,11 @@ function WeekDots({ history, weekDone = [] }) {
   );
 }
 
-function MiniChart({ data, color = ACCENT }) {
+function MiniChart({ data, color = ACCENT, width = 120, height = 40 }) {
   if (!data || data.length < 2) return null;
   const min = Math.min(...data) * 0.97;
   const max = Math.max(...data) * 1.01;
-  const W = 120, H = 40;
+  const W = width, H = height;
   const pts = data.map((v, i) => {
     const x = (i / (data.length - 1)) * W;
     const y = H - ((v - min) / (max - min)) * H;

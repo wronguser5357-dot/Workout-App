@@ -198,29 +198,31 @@ function StepWelcome({ onStart, onStartFresh }) {
 
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: '100%', padding: '0 0 32px' }}>
-      <div style={{ background: ACCENT, padding: '60px 32px 48px', display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
-        <div style={{ width: 52, height: 52, borderRadius: 16, background: 'rgba(255,255,255,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 24 }}>
+      <div style={{ background: 'linear-gradient(160deg, #478dff 0%, #2e6ee8 55%, #2358c4 100%)', padding: '60px 32px 48px', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', position: 'relative', overflow: 'hidden' }}>
+        <div style={{ position: 'absolute', top: -60, right: -60, width: 220, height: 220, borderRadius: '50%', background: 'rgba(255,255,255,0.07)' }} />
+        <div style={{ position: 'absolute', bottom: -80, right: 40, width: 160, height: 160, borderRadius: '50%', background: 'rgba(255,255,255,0.05)' }} />
+        <div style={{ width: 52, height: 52, borderRadius: 16, background: 'rgba(255,255,255,0.18)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 24, backdropFilter: 'blur(6px)' }}>
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <path d="M6.5 6.5h11M6.5 17.5h11M3 12h18M3 6.5a1 1 0 010-2h2a1 1 0 010 2M3 17.5a1 1 0 010-2h2a1 1 0 010 2M19 6.5a1 1 0 010-2h2a1 1 0 010 2M19 17.5a1 1 0 010-2h2a1 1 0 010 2"/>
           </svg>
         </div>
-        <h1 style={{ fontSize: 34, fontWeight: 800, color: '#fff', lineHeight: 1.15, marginBottom: 12 }}>Your personal<br/>program, built<br/>around you.</h1>
-        <p style={{ fontSize: 15, color: 'rgba(255,255,255,0.8)', lineHeight: 1.5 }}>Tell us your equipment, goals, and what you can do. We'll build a smart program with automatic progression.</p>
+        <h1 style={{ fontSize: 32, fontWeight: 800, color: '#fff', lineHeight: 1.18, marginBottom: 12, letterSpacing: '-0.02em', position: 'relative' }}>Your personal<br/>program, built<br/>around you.</h1>
+        <p style={{ fontSize: 15, color: 'rgba(255,255,255,0.82)', lineHeight: 1.5, position: 'relative' }}>Tell us your equipment, goals, and what you can do. We'll build a smart program with automatic progression.</p>
       </div>
 
       <div style={{ padding: '32px 24px 0', flex: 1 }}>
         {[
-          { icon: '⚡', text: 'Built around your available exercises' },
-          { icon: '📈', text: 'Automatic weight progression week to week' },
-          { icon: '🔁', text: 'Swap any exercise mid-session' },
+          { tint: '#478dff', icon: <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#478dff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>, text: 'Built around your available exercises' },
+          { tint: '#0d9488', icon: <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#0d9488" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>, text: 'Automatic weight progression week to week' },
+          { tint: '#7c3aed', icon: <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#7c3aed" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 014-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 01-4 4H3"/></svg>, text: 'Swap any exercise mid-session' },
         ].map(f => (
-          <div key={f.text} style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 20 }}>
-            <span style={{ fontSize: 20 }}>{f.icon}</span>
+          <div key={f.text} style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 18 }}>
+            <div style={{ width: 38, height: 38, borderRadius: 12, background: f.tint + '14', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{f.icon}</div>
             <span style={{ fontSize: 15, color: '#374151', fontWeight: 500 }}>{f.text}</span>
           </div>
         ))}
 
-        <button onClick={onStart} style={{ width: '100%', padding: '18px', borderRadius: 16, background: ACCENT, color: '#fff', border: 'none', fontWeight: 700, fontSize: 17, fontFamily: 'inherit', cursor: 'pointer', marginTop: 16 }}>
+        <button onClick={onStart} style={{ width: '100%', padding: '18px', borderRadius: 16, background: 'linear-gradient(150deg, #478dff, #2e6ee8)', color: '#fff', border: 'none', fontWeight: 700, fontSize: 17, fontFamily: 'inherit', cursor: 'pointer', marginTop: 16, boxShadow: '0 10px 26px rgba(71,141,255,0.35)' }}>
           Continue Setup →
         </button>
 

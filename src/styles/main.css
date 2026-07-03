@@ -18,6 +18,12 @@ html, body {
   text-rendering: optimizeLegibility;
 }
 
+/* Display typeface for headings — inline styles inherit font-family, so this
+   single rule upgrades every screen title without touching components */
+h1, h2, h3 {
+  font-family: 'Sora', 'DM Sans', sans-serif;
+}
+
 /* Tactile press feedback on every button */
 button {
   transition: transform 0.12s ease;

@@ -360,7 +360,7 @@ function WorkoutScreen({ day, weights, onComplete, onClose, onMinimize, onSaveSw
           </div>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flexShrink: 0 }}>
-          <span style={{ fontSize: 16, fontWeight: 700, color: '#111827', letterSpacing: '0.02em', fontVariantNumeric: 'tabular-nums' }}>{formatElapsed(elapsed)}</span>
+          <span style={{ fontSize: 16, fontWeight: 700, color: '#111827', letterSpacing: '0.02em', fontVariantNumeric: 'tabular-nums', fontFamily: "'Sora', sans-serif" }}>{formatElapsed(elapsed)}</span>
           <span style={{ fontSize: 10, color: '#9ca3af', fontWeight: 600 }}>{loggedCount}/{totalSets} sets</span>
         </div>
         <button onClick={() => setPhase('complete')}
@@ -587,7 +587,7 @@ function ExerciseCard({ ex, ei, exSets, allLogged, swapped, color, editingCell, 
       </div>
 
       {/* Column headers */}
-      <div style={{ display: 'grid', gridTemplateColumns: '28px 80px 1fr 64px 64px 36px', gap: 0, padding: '8px 18px', background: '#fafafa', borderBottom: '1px solid #f3f4f6' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '24px 74px 1fr 62px 62px 34px', gap: 0, padding: '8px 18px', background: '#fafafa', borderBottom: '1px solid #f3f4f6' }}>
         {['Set','Previous','Target','lb','Reps',''].map((h, i) => (
           <span key={i} style={{ fontSize: 10, fontWeight: 700, color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.04em', textAlign: i >= 3 ? 'center' : 'left' }}>{h}</span>
         ))}
@@ -606,7 +606,7 @@ function ExerciseCard({ ex, ei, exSets, allLogged, swapped, color, editingCell, 
 
         return (
           <SwipeableSetRow key={si} isLast={si === exSets.length - 1} onDelete={() => onDeleteSet(si)}>
-          <div style={{ display: 'grid', gridTemplateColumns: '28px 80px 1fr 64px 64px 36px', gap: 0, padding: '11px 18px', background: isLogged ? color + '08' : '#fff', alignItems: 'center', transition: 'background 0.2s' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '24px 74px 1fr 62px 62px 34px', gap: 0, padding: '11px 18px', background: isLogged ? color + '08' : '#fff', alignItems: 'center', transition: 'background 0.2s' }}>
             <span style={{ fontSize: 14, fontWeight: 600, color: isLogged ? color : '#9ca3af' }}>{si + 1}</span>
             <span style={{ fontSize: 13, color: '#9ca3af' }}>{prevText}</span>
             <span style={{ fontSize: 13, color: '#374151', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ex.repRange}</span>

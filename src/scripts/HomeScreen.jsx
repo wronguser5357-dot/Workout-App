@@ -62,7 +62,7 @@ function HomeScreen({ history, onStartWorkout, weights, programDays = PROGRAM_DA
         <p style={{ fontSize: 12, color: '#9ca3af', fontWeight: 600, marginBottom: 5, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
           {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
         </p>
-        <h1 style={{ fontSize: 30, fontWeight: 800, lineHeight: 1.1, color: '#111827', letterSpacing: '-0.02em' }}>{greeting}, Connor</h1>
+        <h1 style={{ fontSize: 26, fontWeight: 800, lineHeight: 1.15, color: '#0c0e12', letterSpacing: '-0.02em' }}>{greeting}, Connor</h1>
       </div>
 
       {/* Week progress */}
@@ -89,12 +89,13 @@ function HomeScreen({ history, onStartWorkout, weights, programDays = PROGRAM_DA
 
       {/* Next session CTA */}
       <div style={{ background: dayGradient(nextDay.id), borderRadius: 20, padding: '22px 22px', marginBottom: 14, position: 'relative', overflow: 'hidden', boxShadow: `0 14px 32px ${color}45` }}>
-        <div style={{ position: 'absolute', top: -20, right: -20, width: 120, height: 120, borderRadius: '50%', background: 'rgba(255,255,255,0.12)' }} />
-        <div style={{ position: 'absolute', bottom: -30, right: 20, width: 80, height: 80, borderRadius: '50%', background: 'rgba(255,255,255,0.08)' }} />
+        {/* Oversized day-letter watermark */}
+        <span style={{ position: 'absolute', top: -34, right: -14, fontSize: 170, fontWeight: 800, fontFamily: "'Sora', sans-serif", color: 'rgba(255,255,255,0.10)', lineHeight: 1, userSelect: 'none', pointerEvents: 'none' }}>{nextDay.id}</span>
+        <div style={{ position: 'absolute', bottom: -30, right: 20, width: 80, height: 80, borderRadius: '50%', background: 'rgba(255,255,255,0.07)' }} />
         <span style={{ display: 'inline-block', padding: '3px 10px', borderRadius: 6, fontSize: 11, fontWeight: 700, background: 'rgba(255,255,255,0.2)', color: '#fff', letterSpacing: '0.04em', textTransform: 'uppercase', marginBottom: 10 }}>Up next</span>
-        <h2 style={{ fontSize: 22, fontWeight: 800, marginBottom: 4, color: '#fff', letterSpacing: '-0.01em' }}>{nextDay.name}</h2>
-        <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.75)', marginBottom: 20 }}>{nextDay.exercises.length} exercises · {nextDay.exercises.reduce((a,b)=>a+b.sets,0)} sets · {nextDay.day}</p>
-        <button onClick={() => onStartWorkout(nextDay)} style={{ width: '100%', padding: '14px', borderRadius: 13, background: '#fff', color, border: 'none', fontWeight: 700, fontSize: 15, fontFamily: 'inherit', cursor: 'pointer', boxShadow: '0 4px 14px rgba(0,0,0,0.12)' }}>
+        <h2 style={{ fontSize: 22, fontWeight: 800, marginBottom: 4, color: '#fff', letterSpacing: '-0.01em', position: 'relative' }}>{nextDay.name}</h2>
+        <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.78)', marginBottom: 20, position: 'relative' }}>{nextDay.exercises.length} exercises · {nextDay.exercises.reduce((a,b)=>a+b.sets,0)} sets · {nextDay.day}</p>
+        <button onClick={() => onStartWorkout(nextDay)} style={{ width: '100%', padding: '14px', borderRadius: 13, background: '#fff', color, border: 'none', fontWeight: 700, fontSize: 15, fontFamily: 'inherit', cursor: 'pointer', boxShadow: '0 4px 14px rgba(0,0,0,0.12)', position: 'relative' }}>
           Start Session →
         </button>
       </div>
@@ -104,11 +105,13 @@ function HomeScreen({ history, onStartWorkout, weights, programDays = PROGRAM_DA
         {[
           { label: 'Sessions', value: totalSessions },
           { label: 'Total sets', value: totalSets },
-          { label: 'Streak', value: streak === 1 ? '1 wk' : `${streak} wks` },
+          { label: 'Streak', value: streak, suffix: streak === 1 ? 'wk' : 'wks' },
         ].map(s => (
-          <div key={s.label} style={{ background: '#fff', borderRadius: 14, padding: '16px 12px', textAlign: 'center', border: '1px solid #eceef2', boxShadow: '0 1px 2px rgba(16,24,40,0.03), 0 10px 24px rgba(16,24,40,0.05)' }}>
-            <div style={{ fontSize: 24, fontWeight: 800, marginBottom: 3, color: '#111827' }}>{s.value}</div>
-            <div style={{ fontSize: 10, color: '#9ca3af', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>{s.label}</div>
+          <div key={s.label} style={{ background: '#fff', borderRadius: 16, padding: '16px 12px', textAlign: 'center', border: '1px solid #eceef2', boxShadow: '0 1px 2px rgba(16,24,40,0.03), 0 10px 24px rgba(16,24,40,0.05)' }}>
+            <div style={{ fontSize: 24, fontWeight: 800, marginBottom: 3, color: '#0c0e12', fontFamily: "'Sora', sans-serif", letterSpacing: '-0.02em' }}>
+              {s.value}{s.suffix && <span style={{ fontSize: 13, fontWeight: 700, color: '#9ca3af', marginLeft: 3 }}>{s.suffix}</span>}
+            </div>
+            <div style={{ fontSize: 10, color: '#9ca3af', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em' }}>{s.label}</div>
           </div>
         ))}
       </div>
@@ -131,31 +134,32 @@ function HomeScreen({ history, onStartWorkout, weights, programDays = PROGRAM_DA
           }));
           const maxW = Math.max(...data);
 
+          const idx    = keyLifts.findIndex(k => k.name === name);
+          const isLast = idx === keyLifts.length - 1;
+
           return (
-            <div key={name} style={{ marginBottom: isOpen ? 20 : 16 }}>
+            <div key={name} style={{ paddingBottom: isLast && !isOpen ? 0 : 14, marginBottom: isLast ? 0 : 14, borderBottom: isLast ? 'none' : '1px solid #f3f4f6' }}>
               {/* Summary row — tap to expand */}
               <button
                 onClick={() => setExpandedLift(isOpen ? null : name)}
-                style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', padding: 0, textAlign: 'left' }}
+                style={{ width: '100%', display: 'grid', gridTemplateColumns: '1fr 88px 14px', alignItems: 'center', gap: 12, background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', padding: 0, textAlign: 'left' }}
               >
-                <div>
-                  <div style={{ fontSize: 14, fontWeight: 600, color: '#111827' }}>{name}</div>
-                  <div style={{ fontSize: 13, marginTop: 1 }}>
-                    <span style={{ color: '#374151', fontWeight: 600 }}>{current} lb</span>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: 14, fontWeight: 600, color: '#111827', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</div>
+                  <div style={{ fontSize: 14, marginTop: 2, display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <span style={{ color: '#0c0e12', fontWeight: 700, fontFamily: "'Sora', sans-serif", letterSpacing: '-0.01em' }}>{current} <span style={{ fontSize: 11, fontWeight: 600, color: '#9ca3af' }}>lb</span></span>
                     {up && (
-                      <span style={{ marginLeft: 8, fontSize: 11, color: ACCENT, fontWeight: 700, background: '#eff6ff', padding: '1px 6px', borderRadius: 4 }}>
+                      <span style={{ fontSize: 11, color: '#0d9488', fontWeight: 700, background: '#f0fdfa', padding: '1px 6px', borderRadius: 5 }}>
                         ↑ +{current - prev}
                       </span>
                     )}
                   </div>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <MiniChart data={data} color={ACCENT} />
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
-                    style={{ transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s', flexShrink: 0 }}>
-                    <polyline points="6 9 12 15 18 9"/>
-                  </svg>
-                </div>
+                <MiniChart data={data} color={ACCENT} width={88} height={34} />
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#c4c9d0" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"
+                  style={{ transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s', flexShrink: 0 }}>
+                  <polyline points="6 9 12 15 18 9"/>
+                </svg>
               </button>
 
               {/* Expanded session history */}
