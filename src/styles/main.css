@@ -13,6 +13,22 @@ html, body {
   /* Match app background so safe-area notch/home-bar areas blend in */
   background: #f0f2f5;
   font-family: 'DM Sans', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* Tactile press feedback on every button */
+button {
+  transition: transform 0.12s ease;
+}
+button:active {
+  transform: scale(0.965);
+}
+
+/* Numbers align in columns (timers, weights, sets) */
+input[type="number"] {
+  font-variant-numeric: tabular-nums;
 }
 
 body {

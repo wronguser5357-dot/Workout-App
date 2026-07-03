@@ -12,11 +12,12 @@ function NavBar({ tab, setTab, workoutActive }) {
     { id: 'profile', label: 'Profile', icon: (a) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={a?2.5:1.8} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg> },
   ];
   return (
-    <nav style={{ height: 'calc(72px + env(safe-area-inset-bottom))', paddingBottom: 'env(safe-area-inset-bottom)', borderTop: '1px solid #e8eaed', display: 'flex', background: '#ffffff', flexShrink: 0, position: 'relative', zIndex: 10 }}>
+    <nav style={{ height: 'calc(72px + env(safe-area-inset-bottom))', paddingBottom: 'env(safe-area-inset-bottom)', borderTop: '1px solid #eceef2', display: 'flex', background: 'rgba(255,255,255,0.92)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)', flexShrink: 0, position: 'relative', zIndex: 10, boxShadow: '0 -4px 20px rgba(16,24,40,0.04)' }}>
       {tabs.map(t => {
         const active = tab === t.id;
         return (
-          <button key={t.id} onClick={() => setTab(t.id)} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, background: 'none', border: 'none', cursor: 'pointer', color: active ? ACCENT : '#9ca3af', fontFamily: 'inherit', fontSize: 10, fontWeight: 600, letterSpacing: '0.04em', transition: 'color 0.15s' }}>
+          <button key={t.id} onClick={() => setTab(t.id)} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, background: 'none', border: 'none', cursor: 'pointer', color: active ? ACCENT : '#9ca3af', fontFamily: 'inherit', fontSize: 10, fontWeight: active ? 800 : 600, letterSpacing: '0.04em', transition: 'color 0.15s', position: 'relative' }}>
+            <span style={{ position: 'absolute', top: 0, width: 36, height: 3, borderRadius: '0 0 3px 3px', background: active ? ACCENT : 'transparent', transition: 'background 0.2s' }} />
             <span style={{ width: 22, height: 22, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{t.icon(active)}</span>
             {t.label.toUpperCase()}
           </button>
@@ -61,10 +62,21 @@ function MiniChart({ data, color = ACCENT }) {
     const x = (i / (data.length - 1)) * W;
     const y = H - ((v - min) / (max - min)) * H;
     return `${x},${y}`;
-  }).join(' ');
+  });
+  const line = `M${pts.join(' L')}`;
+  const area = `${line} L${W},${H} L0,${H} Z`;
+  const gradId = 'mini-grad-' + color.replace('#', '');
   return (
     <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ overflow: 'visible' }}>
-      <path d={`M${pts.split(' ').join(' L')}`} fill="none" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+      <defs>
+        <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={color} stopOpacity="0.18"/>
+          <stop offset="100%" stopColor={color} stopOpacity="0"/>
+        </linearGradient>
+      </defs>
+      <path d={area} fill={`url(#${gradId})`}/>
+      <path d={line} fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+      <circle cx={pts[pts.length - 1].split(',')[0]} cy={pts[pts.length - 1].split(',')[1]} r="3" fill={color} stroke="#fff" strokeWidth="1.5"/>
     </svg>
   );
 }
@@ -294,7 +306,7 @@ function WorkoutBanner({ day, startTime, onResume }) {
 
   return (
     <button onClick={onResume}
-      style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '10px 20px', background: color, border: 'none', cursor: 'pointer', fontFamily: 'inherit', flexShrink: 0, textAlign: 'left', paddingBottom: 'max(10px, env(safe-area-inset-bottom))' }}>
+      style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '10px 20px', background: dayGradient(day.id), border: 'none', cursor: 'pointer', fontFamily: 'inherit', flexShrink: 0, textAlign: 'left', boxShadow: '0 4px 16px rgba(16,24,40,0.15)' }}>
       {/* Pulsing dot */}
       <div style={{ width: 8, height: 8, borderRadius: '50%', background: 'rgba(255,255,255,0.9)', flexShrink: 0, animation: 'pulse 1.5s ease-in-out infinite' }} />
       <div style={{ flex: 1 }}>

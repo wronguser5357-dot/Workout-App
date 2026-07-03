@@ -116,10 +116,10 @@ function HistoryScreen({ history, onDeleteSession }) {
 
   return (
     <div style={{ padding: '28px 20px 0' }}>
-      <h1 style={{ fontSize: 24, fontWeight: 800, marginBottom: 24, color: '#111827' }}>History</h1>
+      <h1 style={{ fontSize: 24, fontWeight: 800, letterSpacing: '-0.02em', marginBottom: 24, color: '#111827' }}>History</h1>
 
       {/* Lift chart */}
-      <div style={{ background: '#fff', borderRadius: 18, padding: '18px 20px', marginBottom: 16, border: '1px solid #f0f0f0', boxShadow: '0 1px 4px rgba(0,0,0,0.04)' }}>
+      <div style={{ background: '#fff', borderRadius: 18, padding: '18px 20px', marginBottom: 16, border: '1px solid #eceef2', boxShadow: '0 1px 2px rgba(16,24,40,0.03), 0 10px 24px rgba(16,24,40,0.05)' }}>
         <p style={{ fontSize: 12, fontWeight: 700, color: '#9ca3af', letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: 14 }}>Lift progress</p>
         <div style={{ display: 'flex', gap: 6, marginBottom: 20, overflowX: 'auto', paddingBottom: 2 }}>
           {liftNames.map(name => (
@@ -159,7 +159,7 @@ function HistoryScreen({ history, onDeleteSession }) {
         {history.length > 0 && <span style={{ fontSize: 11, color: '#9ca3af' }}>Swipe to delete</span>}
       </div>
       {history.length === 0 && (
-        <div style={{ background: '#fff', borderRadius: 14, padding: '28px 20px', textAlign: 'center', border: '1px solid #f0f0f0' }}>
+        <div style={{ background: '#fff', borderRadius: 14, padding: '28px 20px', textAlign: 'center', border: '1px solid #eceef2' }}>
           <p style={{ fontSize: 14, color: '#9ca3af' }}>No sessions yet — complete a workout to see your history here.</p>
         </div>
       )}
@@ -168,7 +168,7 @@ function HistoryScreen({ history, onDeleteSession }) {
         const isOpen   = expandedSession === session.id;
         return (
           <SwipeableSessionRow key={session.id} onDelete={() => onDeleteSession && onDeleteSession(session.id)}>
-            <div style={{ background: '#fff', borderRadius: 14, border: '1px solid #f0f0f0', boxShadow: '0 1px 3px rgba(0,0,0,0.04)', overflow: 'hidden' }}>
+            <div style={{ background: '#fff', borderRadius: 14, border: '1px solid #eceef2', boxShadow: '0 1px 2px rgba(16,24,40,0.03), 0 10px 24px rgba(16,24,40,0.05)', overflow: 'hidden' }}>
               {/* Header row — tap to expand */}
               <button onClick={() => setExpandedSession(isOpen ? null : session.id)}
                 style={{ width: '100%', padding: '16px 18px', display: 'flex', alignItems: 'center', gap: 14, background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
@@ -199,7 +199,7 @@ function HistoryScreen({ history, onDeleteSession }) {
                       { label: 'Duration', value: `${session.duration} min` },
                       { label: 'Time', value: formatTime(session.date) },
                     ].map(stat => (
-                      <div key={stat.label} style={{ flex: 1, background: '#fff', borderRadius: 10, padding: '10px 8px', textAlign: 'center', border: '1px solid #f0f0f0' }}>
+                      <div key={stat.label} style={{ flex: 1, background: '#fff', borderRadius: 10, padding: '10px 8px', textAlign: 'center', border: '1px solid #eceef2' }}>
                         <div style={{ fontSize: 15, fontWeight: 800, color: '#111827' }}>{stat.value}</div>
                         <div style={{ fontSize: 10, color: '#9ca3af', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em', marginTop: 2 }}>{stat.label}</div>
                       </div>
@@ -211,13 +211,21 @@ function HistoryScreen({ history, onDeleteSession }) {
                     <div>
                       <p style={{ fontSize: 10, fontWeight: 700, color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>Top lifts</p>
                       {session.topLifts.map((lift, i) => (
-                        <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: i < session.topLifts.length - 1 ? 8 : 0, marginBottom: i < session.topLifts.length - 1 ? 8 : 0, borderBottom: i < session.topLifts.length - 1 ? '1px solid #f0f0f0' : 'none' }}>
+                        <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: i < session.topLifts.length - 1 ? 8 : 0, marginBottom: i < session.topLifts.length - 1 ? 8 : 0, borderBottom: i < session.topLifts.length - 1 ? '1px solid #eceef2' : 'none' }}>
                           <span style={{ fontSize: 13, color: '#374151', fontWeight: 500 }}>{lift.name}</span>
                           <span style={{ fontSize: 13, fontWeight: 700, color }}>
                             {lift.w > 0 ? `${lift.w} lb` : 'BW'}
                           </span>
                         </div>
                       ))}
+                    </div>
+                  )}
+
+                  {/* Session notes */}
+                  {session.notes && (
+                    <div style={{ marginTop: session.topLifts && session.topLifts.length > 0 ? 14 : 0 }}>
+                      <p style={{ fontSize: 10, fontWeight: 700, color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 6 }}>Notes</p>
+                      <p style={{ fontSize: 13, color: '#4b5563', lineHeight: 1.55, background: '#fff', border: '1px solid #eceef2', borderRadius: 10, padding: '10px 12px' }}>{session.notes}</p>
                     </div>
                   )}
                 </div>
@@ -481,14 +489,14 @@ function ProfileScreen({ weights, onUpdateWeight, tweaks = {}, onUpdateTweak, on
 
   return (
     <div style={{ padding: '28px 20px 0' }}>
-      <h1 style={{ fontSize: 24, fontWeight: 800, marginBottom: 4, color: '#111827' }}>{name}</h1>
+      <h1 style={{ fontSize: 24, fontWeight: 800, letterSpacing: '-0.02em', marginBottom: 4, color: '#111827' }}>{name}</h1>
       <p style={{ fontSize: 13, color: '#9ca3af', marginBottom: 24 }}>
         {expLabels[experience] || experience} · {daysPerWeek} days/week
         {goals.length > 0 ? ' · ' + goals.map(g => goalLabels[g] || g).join(' + ') : ''}
       </p>
 
       {/* Profile card — all fields tap-to-edit */}
-      <div style={{ background: '#fff', borderRadius: 18, padding: '18px 20px', marginBottom: 14, border: '1px solid #f0f0f0', boxShadow: '0 1px 4px rgba(0,0,0,0.04)' }}>
+      <div style={{ background: '#fff', borderRadius: 18, padding: '18px 20px', marginBottom: 14, border: '1px solid #eceef2', boxShadow: '0 1px 2px rgba(16,24,40,0.03), 0 10px 24px rgba(16,24,40,0.05)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
           <p style={{ fontSize: 12, fontWeight: 700, color: '#9ca3af', letterSpacing: '0.06em', textTransform: 'uppercase' }}>Profile</p>
           <span style={{ fontSize: 11, color: '#9ca3af' }}>Tap to edit</span>
@@ -511,7 +519,7 @@ function ProfileScreen({ weights, onUpdateWeight, tweaks = {}, onUpdateTweak, on
       </div>
 
       {/* Workout settings */}
-      <div style={{ background: '#fff', borderRadius: 18, padding: '18px 20px', marginBottom: 14, border: '1px solid #f0f0f0', boxShadow: '0 1px 4px rgba(0,0,0,0.04)' }}>
+      <div style={{ background: '#fff', borderRadius: 18, padding: '18px 20px', marginBottom: 14, border: '1px solid #eceef2', boxShadow: '0 1px 2px rgba(16,24,40,0.03), 0 10px 24px rgba(16,24,40,0.05)' }}>
         <p style={{ fontSize: 12, fontWeight: 700, color: '#9ca3af', letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: 14 }}>Workout settings</p>
         <p style={{ fontSize: 13, color: '#374151', marginBottom: 10 }}>Rest timer</p>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -530,7 +538,7 @@ function ProfileScreen({ weights, onUpdateWeight, tweaks = {}, onUpdateTweak, on
       </div>
 
       {/* Working weights */}
-      <div style={{ background: '#fff', borderRadius: 18, padding: '18px 20px', marginBottom: 14, border: '1px solid #f0f0f0', boxShadow: '0 1px 4px rgba(0,0,0,0.04)' }}>
+      <div style={{ background: '#fff', borderRadius: 18, padding: '18px 20px', marginBottom: 14, border: '1px solid #eceef2', boxShadow: '0 1px 2px rgba(16,24,40,0.03), 0 10px 24px rgba(16,24,40,0.05)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
           <p style={{ fontSize: 12, fontWeight: 700, color: '#9ca3af', letterSpacing: '0.06em', textTransform: 'uppercase' }}>Working weights</p>
           <span style={{ fontSize: 11, color: '#9ca3af' }}>Tap to edit</span>
@@ -569,7 +577,7 @@ function ProfileScreen({ weights, onUpdateWeight, tweaks = {}, onUpdateTweak, on
       </button>
 
       {/* Backup */}
-      <div style={{ background: '#fff', borderRadius: 18, padding: '18px 20px', marginBottom: 18, border: '1px solid #f0f0f0', boxShadow: '0 1px 4px rgba(0,0,0,0.04)' }}>
+      <div style={{ background: '#fff', borderRadius: 18, padding: '18px 20px', marginBottom: 18, border: '1px solid #eceef2', boxShadow: '0 1px 2px rgba(16,24,40,0.03), 0 10px 24px rgba(16,24,40,0.05)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginBottom: 14 }}>
           <div>
             <p style={{ fontSize: 12, fontWeight: 700, color: '#9ca3af', letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: 4 }}>Data backup</p>

@@ -2,7 +2,7 @@
 // ACTIVE WORKOUT SCREEN
 // ============================================================
 
-function WorkoutScreen({ day, weights, onComplete, onClose, onMinimize, onSaveSwap, workoutStartTime, workoutInstanceId, prevLog = {}, prBaselines = {}, restDuration = 90 }) {
+function WorkoutScreen({ day, weights, onComplete, onClose, onMinimize, onSaveSwap, workoutStartTime, workoutInstanceId, prevLog = {}, prBaselines = {}, restDuration = 90, history = [] }) {
   const color = DAY_COLORS[day.id];
 
   // Restore from localStorage if there's a saved workout for this day
@@ -32,6 +32,18 @@ function WorkoutScreen({ day, weights, onComplete, onClose, onMinimize, onSaveSw
   const [editingCell, setEditingCell]           = useState(null);
   const [cancelConfirm, setCancelConfirm]       = useState(false);
   const [undoToast, setUndoToast]               = useState(null);
+  const [sessionNotes, setSessionNotes]         = useState(() => savedWorkout?.sessionNotes || '');
+
+  // Last few sessions for an exercise, newest first — for the mid-workout history peek
+  function pastSessionsFor(ex) {
+    return [...history].reverse()
+      .map(session => {
+        const log = (session.exerciseLog || []).find(e => e.id === ex.id || e.name === ex.name);
+        return log?.sets?.length ? { date: session.date, sets: log.sets } : null;
+      })
+      .filter(Boolean)
+      .slice(0, 3);
+  }
   // startRef: prefer saved time (crash recovery), then prop from App (minimize/resume), then now
   const startRef = useRef(savedWorkout?.startTime || workoutStartTime || Date.now());
   const [elapsed, setElapsed] = useState(Math.floor((Date.now() - startRef.current) / 1000));
@@ -41,12 +53,12 @@ function WorkoutScreen({ day, weights, onComplete, onClose, onMinimize, onSaveSw
     if (phase === 'complete') return; // don't overwrite after finishing
     try {
       localStorage.setItem('wapp_active_workout', JSON.stringify({
-        day, sets, sessionExercises, swappedIds, savedToPlans,
+        day, sets, sessionExercises, swappedIds, savedToPlans, sessionNotes,
         startTime: startRef.current,
         instanceId: workoutInstanceId,
       }));
     } catch(e) {}
-  }, [sets, sessionExercises, swappedIds, savedToPlans, phase]);
+  }, [sets, sessionExercises, swappedIds, savedToPlans, sessionNotes, phase]);
 
   // Tick the elapsed timer every second while working
   useEffect(() => {
@@ -237,6 +249,7 @@ function WorkoutScreen({ day, weights, onComplete, onClose, onMinimize, onSaveSw
     onComplete({
       dayId: day.id, name: day.name, date: Date.now(),
       sets: loggedCount, topLifts, weightUpdates: updates, exerciseLog,
+      notes: sessionNotes.trim(),
       duration: Math.round((Date.now() - startRef.current) / 60000)
     });
   }
@@ -259,15 +272,15 @@ function WorkoutScreen({ day, weights, onComplete, onClose, onMinimize, onSaveSw
     return (
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', background: '#f0f2f5', overflowY: 'auto', padding: '40px 20px 32px' }}>
         <div style={{ textAlign: 'center', marginBottom: 32 }}>
-          <div style={{ width: 68, height: 68, borderRadius: '50%', background: color, display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px' }}>
+          <div style={{ width: 68, height: 68, borderRadius: '50%', background: dayGradient(day.id), display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px', boxShadow: `0 12px 28px ${color}50` }}>
             <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
           </div>
-          <h2 style={{ fontSize: 26, fontWeight: 800, color: '#111827', marginBottom: 4 }}>Session done</h2>
+          <h2 style={{ fontSize: 26, fontWeight: 800, color: '#111827', marginBottom: 4, letterSpacing: '-0.02em' }}>Session done</h2>
           <p style={{ color: '#6b7280', fontSize: 14 }}>{day.name} · {duration || 1} min · {loggedCount} sets</p>
         </div>
 
         {suggestions.length > 0 && (
-          <div style={{ background: '#fff', borderRadius: 16, padding: '18px 20px', marginBottom: 14, border: '1px solid #f0f0f0' }}>
+          <div style={{ background: '#fff', borderRadius: 16, padding: '18px 20px', marginBottom: 14, border: '1px solid #eceef2' }}>
             <p style={{ fontSize: 11, fontWeight: 700, color: ACCENT, letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: 12 }}>Weight increases earned</p>
             {suggestions.map(s => (
               <div key={s.name} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
@@ -279,7 +292,7 @@ function WorkoutScreen({ day, weights, onComplete, onClose, onMinimize, onSaveSw
         )}
 
         {prs.length > 0 && (
-          <div style={{ background: '#fff', borderRadius: 16, padding: '18px 20px', marginBottom: 14, border: '1px solid #f0f0f0' }}>
+          <div style={{ background: '#fff', borderRadius: 16, padding: '18px 20px', marginBottom: 14, border: '1px solid #eceef2' }}>
             <p style={{ fontSize: 11, fontWeight: 700, color: '#f97316', letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: 12 }}>Personal records</p>
             {prs.map(pr => (
               <div key={pr.name} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
@@ -290,7 +303,7 @@ function WorkoutScreen({ day, weights, onComplete, onClose, onMinimize, onSaveSw
           </div>
         )}
 
-        <div style={{ background: '#fff', borderRadius: 16, padding: '18px 20px', marginBottom: 24, border: '1px solid #f0f0f0' }}>
+        <div style={{ background: '#fff', borderRadius: 16, padding: '18px 20px', marginBottom: 24, border: '1px solid #eceef2' }}>
           <p style={{ fontSize: 11, fontWeight: 700, color: '#9ca3af', letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: 12 }}>Session log</p>
           {sessionExercises.map((ex, ei) => {
             const logged = sets[ei].filter(s => s.logged);
@@ -311,7 +324,19 @@ function WorkoutScreen({ day, weights, onComplete, onClose, onMinimize, onSaveSw
             );
           })}
         </div>
-        <button onClick={finishWorkout} style={{ width: '100%', padding: '16px', borderRadius: 14, background: color, color: '#fff', border: 'none', fontWeight: 700, fontSize: 16, fontFamily: 'inherit', cursor: 'pointer' }}>Save session</button>
+        {/* Session notes */}
+        <div style={{ background: '#fff', borderRadius: 16, padding: '18px 20px', marginBottom: 24, border: '1px solid #eceef2' }}>
+          <p style={{ fontSize: 11, fontWeight: 700, color: '#9ca3af', letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: 10 }}>Notes</p>
+          <textarea
+            value={sessionNotes}
+            onChange={e => setSessionNotes(e.target.value)}
+            rows={3}
+            placeholder="How did it go? Tweaks for next time, equipment subs, anything worth remembering…"
+            style={{ width: '100%', padding: '12px 14px', borderRadius: 12, border: '1.5px solid #ececf0', background: '#fafafa', color: '#111827', fontSize: 14, fontFamily: 'inherit', resize: 'none', lineHeight: 1.5, outline: 'none', boxSizing: 'border-box' }}
+          />
+        </div>
+
+        <button onClick={finishWorkout} style={{ width: '100%', padding: '16px', borderRadius: 14, background: color, color: '#fff', border: 'none', fontWeight: 700, fontSize: 16, fontFamily: 'inherit', cursor: 'pointer', boxShadow: `0 8px 24px ${color}55` }}>Save session</button>
       </div>
     );
   }
@@ -323,7 +348,7 @@ function WorkoutScreen({ day, weights, onComplete, onClose, onMinimize, onSaveSw
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', background: '#f0f2f5', position: 'relative', overflow: 'hidden' }}>
 
       {/* Top bar */}
-      <div style={{ padding: '14px 20px', display: 'flex', alignItems: 'center', gap: 10, background: '#fff', borderBottom: '1px solid #f0f0f0', flexShrink: 0, zIndex: 10 }}>
+      <div style={{ padding: '14px 20px', display: 'flex', alignItems: 'center', gap: 10, background: '#fff', borderBottom: '1px solid #eceef2', flexShrink: 0, zIndex: 10 }}>
         <button onClick={onMinimize || onClose} title="Minimise workout"
           style={{ width: 32, height: 32, borderRadius: '50%', background: '#f3f4f6', border: 'none', color: '#6b7280', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><polyline points="15 18 9 12 15 6"/></svg>
@@ -386,6 +411,7 @@ function WorkoutScreen({ day, weights, onComplete, onClose, onMinimize, onSaveSw
               onDeleteSet={(si) => deleteSet(ei, si)}
               savedToPlan={!!savedToPlans[ei]}
               prevSets={prevLog[ex.id] || []}
+              pastSessions={pastSessionsFor(ex)}
               onSaveToPlan={() => {
                 setSavedToPlans(prev => ({ ...prev, [ei]: true }));
                 onSaveSwap && onSaveSwap(day.id, ei, sessionExercises[ei]);
@@ -512,9 +538,12 @@ function SwipeableSetRow({ children, onDelete, isLast }) {
 }
 
 // ---- EXERCISE CARD ----
-function ExerciseCard({ ex, ei, exSets, allLogged, swapped, color, editingCell, setEditingCell, onUpdateSet, onLogSet, onAddSet, onSwap, onDeleteSet, savedToPlan, onSaveToPlan, prevSets = [] }) {
+function ExerciseCard({ ex, ei, exSets, allLogged, swapped, color, editingCell, setEditingCell, onUpdateSet, onLogSet, onAddSet, onSwap, onDeleteSet, savedToPlan, onSaveToPlan, prevSets = [], pastSessions = [] }) {
+  const [showHistory, setShowHistory] = useState(false);
+  const histDate = (ts) => new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
   return (
-    <div style={{ background: '#fff', borderRadius: 18, margin: '0 16px 14px', border: '1px solid #f0f0f0', boxShadow: '0 1px 4px rgba(0,0,0,0.04)', overflow: 'hidden', opacity: allLogged ? 0.7 : 1, transition: 'opacity 0.2s' }}>
+    <div style={{ background: '#fff', borderRadius: 18, margin: '0 16px 14px', border: '1px solid #eceef2', boxShadow: '0 1px 2px rgba(16,24,40,0.03), 0 10px 24px rgba(16,24,40,0.05)', overflow: 'hidden', opacity: allLogged ? 0.7 : 1, transition: 'opacity 0.2s' }}>
       {/* Header */}
       <div style={{ padding: '16px 18px 12px', borderBottom: '1px solid #f8f9fa' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -532,7 +561,29 @@ function ExerciseCard({ ex, ei, exSets, allLogged, swapped, color, editingCell, 
               <span style={{ fontSize: 12, color: '#9ca3af' }}>{ex.sets} sets · {ex.repRange} reps · RPE {ex.rpe}</span>
             </div>
           </div>
+          {pastSessions.length > 0 && (
+            <button onClick={() => setShowHistory(v => !v)} title="Past sessions"
+              style={{ width: 32, height: 32, borderRadius: 10, background: showHistory ? color : '#f3f4f6', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginLeft: 10, transition: 'background 0.15s' }}>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={showHistory ? '#fff' : '#6b7280'} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+              </svg>
+            </button>
+          )}
         </div>
+
+        {/* Past sessions peek */}
+        {showHistory && (
+          <div style={{ marginTop: 12, background: '#f8f9fb', borderRadius: 12, padding: '12px 14px' }}>
+            {pastSessions.map((session, i) => (
+              <div key={i} style={{ display: 'flex', gap: 12, alignItems: 'baseline', marginBottom: i < pastSessions.length - 1 ? 8 : 0 }}>
+                <span style={{ fontSize: 11, fontWeight: 700, color, flexShrink: 0, minWidth: 48 }}>{histDate(session.date)}</span>
+                <span style={{ fontSize: 12, color: '#374151', lineHeight: 1.5 }}>
+                  {session.sets.map(s => `${s.weight > 0 ? s.weight + '×' : ''}${s.reps}`).join('  ·  ')}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Column headers */}

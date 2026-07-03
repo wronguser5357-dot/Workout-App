@@ -219,6 +219,7 @@ function App() {
       dayId: result.dayId, name: result.name, date: result.date,
       sets: result.sets, duration: result.duration || 55, topLifts: result.topLifts || [],
       exerciseLog: result.exerciseLog || [],
+      notes: result.notes || '',
       week: currentWeek,
     };
     setHistory(prev => [...prev, newEntry]);
@@ -380,6 +381,7 @@ function App() {
           prevLog={activePrevLog}
           prBaselines={buildPrBaselines()}
           restDuration={tweaks.restDuration || 90}
+          history={history}
         />
       ) : (
         <>

@@ -108,12 +108,12 @@ function ProgramScreen({ onStartWorkout, history, programDays = PROGRAM_DAYS, on
       {/* Header + week navigation */}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 24 }}>
         <div>
-          <h1 style={{ fontSize: 24, fontWeight: 800, marginBottom: 4, color: '#111827' }}>4-Day Split</h1>
+          <h1 style={{ fontSize: 24, fontWeight: 800, letterSpacing: '-0.02em', marginBottom: 4, color: '#111827' }}>4-Day Split</h1>
           <p style={{ fontSize: 13, color: '#9ca3af' }}>Upper / Lower · Hypertrophy focus · Block {Math.ceil(currentWeek / 6)} of 3</p>
         </div>
 
         {/* Week stepper */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#fff', border: '1px solid #f0f0f0', borderRadius: 12, padding: '6px 10px', boxShadow: '0 1px 4px rgba(0,0,0,0.04)', flexShrink: 0, marginTop: 2 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#fff', border: '1px solid #eceef2', borderRadius: 12, padding: '6px 10px', boxShadow: '0 1px 2px rgba(16,24,40,0.03), 0 10px 24px rgba(16,24,40,0.05)', flexShrink: 0, marginTop: 2 }}>
           <button onClick={onPrevWeek} disabled={currentWeek <= 1}
             style={{ width: 26, height: 26, borderRadius: 8, background: currentWeek <= 1 ? '#f9fafb' : '#f3f4f6', border: 'none', color: currentWeek <= 1 ? '#d1d5db' : '#374151', fontSize: 16, fontWeight: 700, cursor: currentWeek <= 1 ? 'default' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1 }}>
             ‹
@@ -139,7 +139,7 @@ function ProgramScreen({ onStartWorkout, history, programDays = PROGRAM_DAYS, on
         const totalSets = day.exercises.reduce((a,b) => a+b.sets, 0);
 
         return (
-          <div key={day.id} ref={el => cardRefs.current[day.id] = el} style={{ background: '#fff', borderRadius: 18, marginBottom: 12, overflow: 'hidden', border: '1px solid #f0f0f0', boxShadow: '0 1px 4px rgba(0,0,0,0.04)' }}>
+          <div key={day.id} ref={el => cardRefs.current[day.id] = el} style={{ background: '#fff', borderRadius: 18, marginBottom: 12, overflow: 'hidden', border: '1px solid #eceef2', boxShadow: '0 1px 2px rgba(16,24,40,0.03), 0 10px 24px rgba(16,24,40,0.05)' }}>
             {/* Day header row */}
             <button onClick={() => {
                 const opening = !open;
@@ -270,7 +270,7 @@ function ProgramScreen({ onStartWorkout, history, programDays = PROGRAM_DAYS, on
                 </div>
 
                 <button onClick={() => onStartWorkout(day)}
-                  style={{ width: '100%', padding: '13px', borderRadius: 12, background: color, color: '#fff', border: 'none', fontWeight: 700, fontSize: 14, fontFamily: 'inherit', cursor: 'pointer' }}>
+                  style={{ width: '100%', padding: '13px', borderRadius: 12, background: dayGradient(day.id), color: '#fff', border: 'none', fontWeight: 700, fontSize: 14, fontFamily: 'inherit', cursor: 'pointer', boxShadow: `0 6px 18px ${color}40` }}>
                   Start {day.name}
                 </button>
               </div>
@@ -280,7 +280,7 @@ function ProgramScreen({ onStartWorkout, history, programDays = PROGRAM_DAYS, on
       })}
 
       {/* Progression rules */}
-      <div style={{ background: '#fff', borderRadius: 18, padding: '18px 20px', marginBottom: 8, border: '1px solid #f0f0f0', boxShadow: '0 1px 4px rgba(0,0,0,0.04)' }}>
+      <div style={{ background: '#fff', borderRadius: 18, padding: '18px 20px', marginBottom: 8, border: '1px solid #eceef2', boxShadow: '0 1px 2px rgba(16,24,40,0.03), 0 10px 24px rgba(16,24,40,0.05)' }}>
         <p style={{ fontSize: 12, fontWeight: 700, color: '#9ca3af', letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: 12 }}>Progression rules</p>
         {[
           { label: 'Upper compounds', rule: '+2.5 lb when top of rep range hit 2× at target RPE' },

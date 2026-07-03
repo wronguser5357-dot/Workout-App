@@ -2,10 +2,17 @@
 // WORKOUT APP — DATA LAYER
 // ============================================================
 
-const APP_VERSION = 'workout-v30';
+const APP_VERSION = 'workout-v31';
 const ACCENT = '#478dff';
 
 const DAY_COLORS = { A: '#478dff', B: '#f97316', C: '#0891b2', D: '#7c3aed' };
+// Darker companions for gradient fills (CTA cards, primary buttons)
+const DAY_COLORS_DARK = { A: '#2e6ee8', B: '#dd5f06', C: '#066b85', D: '#6425d9' };
+// Gradient helper — falls back to a flat color for unknown ids
+const dayGradient = (id) => {
+  const c = DAY_COLORS[id], d = DAY_COLORS_DARK[id];
+  return c && d ? `linear-gradient(150deg, ${c} 0%, ${d} 100%)` : (c || ACCENT);
+};
 
 const PROGRAM_DAYS = [
   {
@@ -215,4 +222,4 @@ function applyProgramSwaps(days, overrides) {
   }));
 }
 
-Object.assign(window, { APP_VERSION, PROGRAM_DAYS, DEFAULT_WEIGHTS, DAY_COLORS, ACCENT, makeSeedHistory, LIFT_HISTORY, KEY_LIFT_SLOTS, WAPP_STORAGE_KEYS, SWAP_GROUPS, SWAP_CATEGORY_META, SWAP_CANDIDATES, applyProgramSwaps });
+Object.assign(window, { APP_VERSION, PROGRAM_DAYS, DEFAULT_WEIGHTS, DAY_COLORS, DAY_COLORS_DARK, dayGradient, ACCENT, makeSeedHistory, LIFT_HISTORY, KEY_LIFT_SLOTS, WAPP_STORAGE_KEYS, SWAP_GROUPS, SWAP_CATEGORY_META, SWAP_CANDIDATES, applyProgramSwaps });
