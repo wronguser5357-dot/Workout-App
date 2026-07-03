@@ -11,6 +11,20 @@ function HomeScreen({ history, onStartWorkout, weights, programDays = PROGRAM_DA
   const totalSets     = history.reduce((a, b) => a + b.sets, 0);
   const totalSessions = history.length;
 
+  // Streak = consecutive training weeks with at least one session,
+  // counting back from the current week (or last week if this one is empty so far)
+  const streak = (() => {
+    const weeksWith = new Set(history.map(h => h.week).filter(Boolean));
+    let w = weeksWith.has(currentWeek) ? currentWeek : currentWeek - 1;
+    let count = 0;
+    while (w >= 1 && weeksWith.has(w)) { count++; w--; }
+    return count;
+  })();
+
+  // Program calls for a deload every 4–6 weeks; nudge late in each 6-week block
+  const weekInBlock = ((currentWeek - 1) % 6) + 1;
+  const showDeloadHint = weekInBlock >= 5;
+
   const greeting = (() => {
     const h = new Date().getHours();
     if (h < 12) return 'Good morning';
@@ -58,6 +72,19 @@ function HomeScreen({ history, onStartWorkout, weights, programDays = PROGRAM_DA
         <WeekDots history={history} weekDone={weekDone} />
       </div>
 
+      {/* Deload nudge — appears in weeks 5–6 of each block */}
+      {showDeloadHint && (
+        <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 14, padding: '12px 16px', marginBottom: 14, display: 'flex', alignItems: 'center', gap: 10 }}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#d97706" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+            <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+          </svg>
+          <div>
+            <span style={{ fontSize: 13, fontWeight: 700, color: '#92400e' }}>Week {weekInBlock} of this block. </span>
+            <span style={{ fontSize: 13, color: '#b45309' }}>Your program calls for a deload every 4–6 weeks — consider taking one before the next block.</span>
+          </div>
+        </div>
+      )}
+
       {/* Next session CTA */}
       <div style={{ background: color, borderRadius: 18, padding: '22px 22px', marginBottom: 14, position: 'relative', overflow: 'hidden' }}>
         <div style={{ position: 'absolute', top: -20, right: -20, width: 120, height: 120, borderRadius: '50%', background: 'rgba(255,255,255,0.12)' }} />
@@ -75,7 +102,7 @@ function HomeScreen({ history, onStartWorkout, weights, programDays = PROGRAM_DA
         {[
           { label: 'Sessions', value: totalSessions },
           { label: 'Total sets', value: totalSets },
-          { label: 'Streak', value: '2 wks' },
+          { label: 'Streak', value: streak === 1 ? '1 wk' : `${streak} wks` },
         ].map(s => (
           <div key={s.label} style={{ background: '#fff', borderRadius: 14, padding: '16px 12px', textAlign: 'center', border: '1px solid #f0f0f0', boxShadow: '0 1px 4px rgba(0,0,0,0.04)' }}>
             <div style={{ fontSize: 24, fontWeight: 800, marginBottom: 3, color: '#111827' }}>{s.value}</div>

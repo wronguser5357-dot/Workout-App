@@ -234,7 +234,7 @@ function HistoryScreen({ history, onDeleteSession }) {
 // PROFILE SCREEN
 // ============================================================
 
-function ProfileScreen({ weights, onUpdateWeight, onResetOnboarding, onDeleteAll }) {
+function ProfileScreen({ weights, onUpdateWeight, tweaks = {}, onUpdateTweak, onResetOnboarding, onDeleteAll }) {
   const [editingField,  setEditingField]  = useState(null); // which profile field is open
   const [editingWeight, setEditingWeight] = useState(null); // which weight row is open
   const [weightVal,     setWeightVal]     = useState(0);
@@ -508,6 +508,25 @@ function ProfileScreen({ weights, onUpdateWeight, onResetOnboarding, onDeleteAll
             </div>
           );
         })}
+      </div>
+
+      {/* Workout settings */}
+      <div style={{ background: '#fff', borderRadius: 18, padding: '18px 20px', marginBottom: 14, border: '1px solid #f0f0f0', boxShadow: '0 1px 4px rgba(0,0,0,0.04)' }}>
+        <p style={{ fontSize: 12, fontWeight: 700, color: '#9ca3af', letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: 14 }}>Workout settings</p>
+        <p style={{ fontSize: 13, color: '#374151', marginBottom: 10 }}>Rest timer</p>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {[60, 90, 120, 150, 180].map(secs => {
+            const active = (tweaks.restDuration || 90) === secs;
+            const label  = secs < 120 ? `${secs}s` : `${secs / 60} min`;
+            return (
+              <button key={secs} onClick={() => onUpdateTweak && onUpdateTweak('restDuration', secs)}
+                style={{ flex: 1, minWidth: 52, padding: '10px 0', borderRadius: 10, border: active ? 'none' : '1.5px solid #e8eaed', background: active ? ACCENT : '#f9fafb', color: active ? '#fff' : '#6b7280', fontWeight: 700, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit', transition: 'all 0.15s' }}>
+                {label}
+              </button>
+            );
+          })}
+        </div>
+        <p style={{ fontSize: 11, color: '#9ca3af', marginTop: 10 }}>Countdown after each logged set. A short beep plays when it ends.</p>
       </div>
 
       {/* Working weights */}

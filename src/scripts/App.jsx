@@ -5,8 +5,7 @@
 const { useState, useEffect, useRef } = React;
 
 const TWEAK_DEFAULTS = {
-  unit: 'lb',
-  restDuration: 75,
+  restDuration: 90,
   accentColor: '#478dff',
 };
 
@@ -19,8 +18,8 @@ function App() {
     catch { return TWEAK_DEFAULTS; }
   });
   const [history, setHistory] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('wapp_history')) || makeSeedHistory(); }
-    catch { return makeSeedHistory(); }
+    try { return JSON.parse(localStorage.getItem('wapp_history')) || []; }
+    catch { return []; }
   });
   const [weights, setWeights] = useState(() => {
     try { return JSON.parse(localStorage.getItem('wapp_weights')) || { ...DEFAULT_WEIGHTS }; }
@@ -380,6 +379,7 @@ function App() {
           workoutInstanceId={workoutInstanceId.current}
           prevLog={activePrevLog}
           prBaselines={buildPrBaselines()}
+          restDuration={tweaks.restDuration || 90}
         />
       ) : (
         <>
@@ -394,7 +394,7 @@ function App() {
             {tab === 'home'    && <HomeScreen    history={history} onStartWorkout={handleStartWorkout} weights={weights} programDays={effectiveDays} currentWeek={currentWeek} weekDone={weekDone} />}
             {tab === 'program' && <ProgramScreen onStartWorkout={handleStartWorkout} history={history} programDays={effectiveDays} onEditSwap={handleSaveSwap} onRenameDay={handleRenameDay} onDeleteExercise={handleDeleteExercise} onAddExercise={handleAddExercise} currentWeek={currentWeek} weekDone={weekDone} onNextWeek={handleNextWeek} onPrevWeek={handlePrevWeek} />}
             {tab === 'history' && <HistoryScreen history={history} onDeleteSession={handleDeleteSession} />}
-            {tab === 'profile' && <ProfileScreen weights={weights} onUpdateWeight={handleUpdateWeight} onResetOnboarding={() => { localStorage.removeItem('wapp_profile'); setOnboarded(false); }} onDeleteAll={() => { resetAllAppData(); setOnboarded(false); }} />}
+            {tab === 'profile' && <ProfileScreen weights={weights} onUpdateWeight={handleUpdateWeight} tweaks={tweaks} onUpdateTweak={updateTweak} onResetOnboarding={() => { localStorage.removeItem('wapp_profile'); setOnboarded(false); }} onDeleteAll={() => { resetAllAppData(); setOnboarded(false); }} />}
           </div>
           <NavBar tab={tab} setTab={setTab} workoutActive={false} />
         </>
@@ -486,13 +486,6 @@ function App() {
       {/* Tweaks panel */}
       <div id="tweaks-panel" className={tweaksVisible ? 'visible' : ''}>
         <p style={{ fontSize: 12, fontWeight: 700, color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 16 }}>Tweaks</p>
-        <div className="tweak-row">
-          <span className="tweak-label">Use kilograms</span>
-          <button className="tweak-toggle" onClick={() => updateTweak('unit', tweaks.unit === 'kg' ? 'lb' : 'kg')}
-            style={{ background: tweaks.unit === 'kg' ? accent : '#333' }}>
-            <span style={{ left: tweaks.unit === 'kg' ? 21 : 3 }} />
-          </button>
-        </div>
         <div className="tweak-row" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 8 }}>
           <span className="tweak-label">Rest timer: {tweaks.restDuration}s</span>
           <input type="range" min={30} max={180} step={15} value={tweaks.restDuration}

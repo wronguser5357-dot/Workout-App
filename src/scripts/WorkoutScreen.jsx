@@ -2,7 +2,7 @@
 // ACTIVE WORKOUT SCREEN
 // ============================================================
 
-function WorkoutScreen({ day, weights, onComplete, onClose, onMinimize, onSaveSwap, workoutStartTime, workoutInstanceId, prevLog = {}, prBaselines = {} }) {
+function WorkoutScreen({ day, weights, onComplete, onClose, onMinimize, onSaveSwap, workoutStartTime, workoutInstanceId, prevLog = {}, prBaselines = {}, restDuration = 90 }) {
   const color = DAY_COLORS[day.id];
 
   // Restore from localStorage if there's a saved workout for this day
@@ -27,7 +27,7 @@ function WorkoutScreen({ day, weights, onComplete, onClose, onMinimize, onSaveSw
   const [savedToPlans, setSavedToPlans]         = useState(() => savedWorkout?.savedToPlans || {});
   const [sets, setSets]                         = useState(() => savedWorkout?.sets || initSets());
   const [swappingExIdx, setSwappingExIdx]       = useState(null);
-  const [restTimer, setRestTimer]               = useState(null);
+  const [restTimer, setRestTimer]               = useState(null); // { endsAt, total } — timestamps survive backgrounding
   const [phase, setPhase]                       = useState('working');
   const [editingCell, setEditingCell]           = useState(null);
   const [cancelConfirm, setCancelConfirm]       = useState(false);
@@ -55,11 +55,66 @@ function WorkoutScreen({ day, weights, onComplete, onClose, onMinimize, onSaveSw
     return () => clearInterval(t);
   }, [phase]);
 
+  // Rest remaining is computed from the end timestamp, so it stays accurate
+  // even when iOS suspends timers while the screen is locked
+  const restSecs = restTimer ? Math.max(0, Math.ceil((restTimer.endsAt - Date.now()) / 1000)) : 0;
+
+  // Beep + dismiss when the rest timer hits zero
   useEffect(() => {
-    if (!restTimer || restTimer.secs <= 0) return;
-    const t = setTimeout(() => setRestTimer(r => r ? { ...r, secs: r.secs - 1 } : null), 1000);
+    if (!restTimer || restSecs > 0) return;
+    playRestBeep();
+    const t = setTimeout(() => setRestTimer(null), 300);
     return () => clearTimeout(t);
-  }, [restTimer]);
+  }, [restTimer, restSecs]);
+
+  // Audio cue — the context must be created/resumed inside a user gesture (iOS),
+  // so primeAudio() is called from the set checkmark tap
+  const audioCtxRef = useRef(null);
+  function primeAudio() {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      if (!audioCtxRef.current) audioCtxRef.current = new Ctx();
+      if (audioCtxRef.current.state === 'suspended') audioCtxRef.current.resume();
+    } catch (e) {}
+  }
+  function playRestBeep() {
+    const ctx = audioCtxRef.current;
+    if (!ctx || ctx.state !== 'running') return;
+    try {
+      [[880, 0], [1175, 0.18]].forEach(([freq, delay]) => {
+        const osc  = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.frequency.value = freq;
+        const t0 = ctx.currentTime + delay;
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.exponentialRampToValueAtTime(0.25, t0 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.15);
+        osc.start(t0); osc.stop(t0 + 0.16);
+      });
+    } catch (e) {}
+  }
+
+  // Keep the screen awake during the workout (Screen Wake Lock, iOS 16.4+)
+  useEffect(() => {
+    if (!('wakeLock' in navigator)) return;
+    let lock = null, active = true;
+    const acquire = () => {
+      navigator.wakeLock.request('screen')
+        .then(l => { if (active) lock = l; else l.release(); })
+        .catch(() => {});
+    };
+    acquire();
+    // Re-acquire after the tab loses/regains visibility (lock auto-releases)
+    const onVis = () => { if (document.visibilityState === 'visible' && active) acquire(); };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', onVis);
+      if (lock) lock.release().catch(() => {});
+    };
+  }, []);
 
   function formatElapsed(secs) {
     const m = Math.floor(secs / 60).toString().padStart(2, '0');
@@ -87,7 +142,10 @@ function WorkoutScreen({ day, weights, onComplete, onClose, onMinimize, onSaveSw
     });
     setEditingCell(null);
     // Only start rest timer when checking, not unchecking
-    if (!wasLogged) setRestTimer({ secs: 90, total: 90 });
+    if (!wasLogged) {
+      primeAudio(); // unlock audio inside the tap gesture so the end-of-rest beep can play
+      setRestTimer({ endsAt: Date.now() + restDuration * 1000, total: restDuration });
+    }
   }
 
   function addSet(ei) {
@@ -259,7 +317,7 @@ function WorkoutScreen({ day, weights, onComplete, onClose, onMinimize, onSaveSw
   }
 
   // ---- WORKING SCREEN ----
-  const restPct = restTimer ? restTimer.secs / restTimer.total : 0;
+  const restPct = restTimer ? restSecs / restTimer.total : 0;
 
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', background: '#f0f2f5', position: 'relative', overflow: 'hidden' }}>
@@ -287,7 +345,7 @@ function WorkoutScreen({ day, weights, onComplete, onClose, onMinimize, onSaveSw
       </div>
 
       {/* Floating rest timer */}
-      {restTimer && restTimer.secs > 0 && (
+      {restTimer && restSecs > 0 && (
         <div style={{ position: 'absolute', top: 62, left: 20, right: 20, zIndex: 20 }}>
           <div style={{ background: '#111827', borderRadius: 14, padding: '10px 16px', display: 'flex', alignItems: 'center', gap: 12, boxShadow: '0 4px 20px rgba(0,0,0,0.15)' }}>
             <div style={{ width: 36, height: 36, borderRadius: '50%', flexShrink: 0, position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -298,7 +356,7 @@ function WorkoutScreen({ day, weights, onComplete, onClose, onMinimize, onSaveSw
                   strokeDashoffset={`${2 * Math.PI * 15 * (1 - restPct)}`}
                   strokeLinecap="round" style={{ transition: 'stroke-dashoffset 1s linear' }}/>
               </svg>
-              <span style={{ fontSize: 11, fontWeight: 700, color: '#fff', zIndex: 1 }}>{restTimer.secs}</span>
+              <span style={{ fontSize: 11, fontWeight: 700, color: '#fff', zIndex: 1 }}>{restSecs}</span>
             </div>
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: 13, fontWeight: 600, color: '#fff' }}>Rest</div>
@@ -313,7 +371,7 @@ function WorkoutScreen({ day, weights, onComplete, onClose, onMinimize, onSaveSw
       )}
 
       {/* Exercise list */}
-      <div className="screen-scroll" style={{ paddingTop: restTimer && restTimer.secs > 0 ? 80 : 16, paddingBottom: 40, transition: 'padding-top 0.3s' }}>
+      <div className="screen-scroll" style={{ paddingTop: restTimer && restSecs > 0 ? 80 : 16, paddingBottom: 40, transition: 'padding-top 0.3s' }}>
         {sessionExercises.map((ex, ei) => {
           const exSets   = sets[ei] || [];
           const allLogged = exSets.length > 0 && exSets.every(s => s.logged);

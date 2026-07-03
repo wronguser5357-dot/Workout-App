@@ -2,7 +2,7 @@
 // WORKOUT APP — DATA LAYER
 // ============================================================
 
-const APP_VERSION = 'workout-v29';
+const APP_VERSION = 'workout-v30';
 const ACCENT = '#478dff';
 
 const DAY_COLORS = { A: '#478dff', B: '#f97316', C: '#0891b2', D: '#7c3aed' };
