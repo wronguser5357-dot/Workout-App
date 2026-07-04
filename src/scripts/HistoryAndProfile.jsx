@@ -82,9 +82,10 @@ function HistoryScreen({ history, onDeleteSession }) {
     });
     return acc;
   }, {});
-  const liftSeries = { ...LIFT_HISTORY, ...Object.fromEntries(
+  // Real logged data only — a lift appears once it has 2+ sessions to chart
+  const liftSeries = Object.fromEntries(
     Object.entries(realLiftSeries).filter(([, values]) => values.length >= 2)
-  ) };
+  );
   const liftNames = Object.keys(liftSeries);
 
   useEffect(() => {
@@ -118,7 +119,13 @@ function HistoryScreen({ history, onDeleteSession }) {
     <div style={{ padding: '28px 20px 0' }}>
       <h1 style={{ fontSize: 24, fontWeight: 800, letterSpacing: '-0.02em', marginBottom: 24, color: '#111827' }}>History</h1>
 
-      {/* Lift chart */}
+      {/* Lift chart — only once there's real logged data to plot */}
+      {liftNames.length === 0 ? (
+        <div style={{ background: '#fff', borderRadius: 18, padding: '22px 20px', marginBottom: 16, border: '1px solid #eceef2', boxShadow: '0 1px 2px rgba(16,24,40,0.03), 0 10px 24px rgba(16,24,40,0.05)' }}>
+          <p style={{ fontSize: 12, fontWeight: 700, color: '#9ca3af', letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: 8 }}>Lift progress</p>
+          <p style={{ fontSize: 13, color: '#9ca3af', lineHeight: 1.5 }}>Log an exercise in two or more sessions and its progression chart will appear here.</p>
+        </div>
+      ) : (
       <div style={{ background: '#fff', borderRadius: 18, padding: '18px 20px', marginBottom: 16, border: '1px solid #eceef2', boxShadow: '0 1px 2px rgba(16,24,40,0.03), 0 10px 24px rgba(16,24,40,0.05)' }}>
         <p style={{ fontSize: 12, fontWeight: 700, color: '#9ca3af', letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: 14 }}>Lift progress</p>
         <div style={{ display: 'flex', gap: 6, marginBottom: 20, overflowX: 'auto', paddingBottom: 2 }}>
@@ -152,6 +159,7 @@ function HistoryScreen({ history, onDeleteSession }) {
           {chartData.map((_, i) => <span key={i} style={{ fontSize: 10, color: '#d1d5db' }}>W{i+1}</span>)}
         </div>
       </div>
+      )}
 
       {/* Session list */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>

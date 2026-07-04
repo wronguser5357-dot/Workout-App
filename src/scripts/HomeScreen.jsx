@@ -34,8 +34,9 @@ function HomeScreen({ history, onStartWorkout, weights, programDays = PROGRAM_DA
 
   const color = DAY_COLORS[nextDay.id];
 
-  function realSeriesForExercise(ex, fallbackKey) {
-    const series = history
+  // Real logged data only — no sample-data fallback
+  function realSeriesForExercise(ex) {
+    return history
       .filter(session => session.exerciseLog)
       .map(session => {
         const log = session.exerciseLog.find(e => e.id === ex?.id || e.name === ex?.name);
@@ -43,7 +44,6 @@ function HomeScreen({ history, onStartWorkout, weights, programDays = PROGRAM_DA
         return Math.max(...log.sets.map(s => Number(s.weight) || 0));
       })
       .filter(v => v !== null);
-    return series.length >= 2 ? series : (LIFT_HISTORY[fallbackKey] || []);
   }
 
   // Build key lifts from program slots so swaps auto-update the displayed name
@@ -52,7 +52,7 @@ function HomeScreen({ history, onStartWorkout, weights, programDays = PROGRAM_DA
     const ex  = day?.exercises[slot.slotIdx];
     return {
       name: ex?.name || slot.histKey,
-      data: realSeriesForExercise(ex, slot.histKey),
+      data: realSeriesForExercise(ex),
     };
   }).filter(kl => kl.data.length > 0);
 
@@ -119,6 +119,12 @@ function HomeScreen({ history, onStartWorkout, weights, programDays = PROGRAM_DA
       {/* Key lifts — expandable */}
       <div style={{ background: '#fff', borderRadius: 18, padding: '18px 20px', marginBottom: 8, border: '1px solid #eceef2', boxShadow: '0 1px 2px rgba(16,24,40,0.03), 0 10px 24px rgba(16,24,40,0.05)' }}>
         <p style={{ fontSize: 12, fontWeight: 700, color: '#9ca3af', letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: 16 }}>Key lifts</p>
+
+        {keyLifts.length === 0 && (
+          <p style={{ fontSize: 13, color: '#9ca3af', lineHeight: 1.5, padding: '4px 0 8px' }}>
+            Complete a few workouts and your key lift progression will show up here.
+          </p>
+        )}
 
         {keyLifts.map(({ name, data }) => {
           const current  = data[data.length - 1];

@@ -27,7 +27,11 @@ function WorkoutScreen({ day, weights, onComplete, onClose, onMinimize, onSaveSw
   const [savedToPlans, setSavedToPlans]         = useState(() => savedWorkout?.savedToPlans || {});
   const [sets, setSets]                         = useState(() => savedWorkout?.sets || initSets());
   const [swappingExIdx, setSwappingExIdx]       = useState(null);
-  const [restTimer, setRestTimer]               = useState(null); // { endsAt, total } — timestamps survive backgrounding
+  // { endsAt, total } — timestamp-based so it survives backgrounding AND minimize/remount
+  const [restTimer, setRestTimer]               = useState(() => {
+    const saved = savedWorkout?.restTimer;
+    return saved && saved.endsAt > Date.now() ? saved : null;
+  });
   const [phase, setPhase]                       = useState('working');
   const [editingCell, setEditingCell]           = useState(null);
   const [cancelConfirm, setCancelConfirm]       = useState(false);
@@ -53,12 +57,12 @@ function WorkoutScreen({ day, weights, onComplete, onClose, onMinimize, onSaveSw
     if (phase === 'complete') return; // don't overwrite after finishing
     try {
       localStorage.setItem('wapp_active_workout', JSON.stringify({
-        day, sets, sessionExercises, swappedIds, savedToPlans, sessionNotes,
+        day, sets, sessionExercises, swappedIds, savedToPlans, sessionNotes, restTimer,
         startTime: startRef.current,
         instanceId: workoutInstanceId,
       }));
     } catch(e) {}
-  }, [sets, sessionExercises, swappedIds, savedToPlans, sessionNotes, phase]);
+  }, [sets, sessionExercises, swappedIds, savedToPlans, sessionNotes, restTimer, phase]);
 
   // Tick the elapsed timer every second while working
   useEffect(() => {

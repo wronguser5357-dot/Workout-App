@@ -304,6 +304,16 @@ function WorkoutBanner({ day, startTime, onResume }) {
   const mm = Math.floor(elapsed / 60).toString().padStart(2, '0');
   const ss = (elapsed % 60).toString().padStart(2, '0');
 
+  // Rest countdown while minimised — the workout persists its rest timer to
+  // localStorage every change, so the banner can surface it without owning state
+  const restSecs = (() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('wapp_active_workout') || 'null');
+      if (saved?.restTimer?.endsAt > Date.now()) return Math.ceil((saved.restTimer.endsAt - Date.now()) / 1000);
+    } catch (e) {}
+    return 0;
+  })();
+
   return (
     <button onClick={onResume}
       style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '10px 20px', background: dayGradient(day.id), border: 'none', cursor: 'pointer', fontFamily: 'inherit', flexShrink: 0, textAlign: 'left', boxShadow: '0 4px 16px rgba(16,24,40,0.15)' }}>
@@ -311,9 +321,14 @@ function WorkoutBanner({ day, startTime, onResume }) {
       <div style={{ width: 8, height: 8, borderRadius: '50%', background: 'rgba(255,255,255,0.9)', flexShrink: 0, animation: 'pulse 1.5s ease-in-out infinite' }} />
       <div style={{ flex: 1 }}>
         <div style={{ fontSize: 13, fontWeight: 700, color: '#fff' }}>{day.name}</div>
-        <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.75)' }}>Workout in progress — tap to return</div>
+        <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.75)' }}>
+          {restSecs > 0 ? `Resting — ${restSecs}s left` : 'Workout in progress — tap to return'}
+        </div>
       </div>
-      <div style={{ fontSize: 18, fontWeight: 800, color: '#fff', fontVariantNumeric: 'tabular-nums', letterSpacing: '0.02em' }}>{mm}:{ss}</div>
+      {restSecs > 0 && (
+        <span style={{ fontSize: 12, fontWeight: 800, color: '#fff', background: 'rgba(255,255,255,0.18)', padding: '3px 9px', borderRadius: 8, fontVariantNumeric: 'tabular-nums' }}>{restSecs}s</span>
+      )}
+      <div style={{ fontSize: 18, fontWeight: 800, color: '#fff', fontVariantNumeric: 'tabular-nums', letterSpacing: '0.02em', fontFamily: "'Sora', sans-serif" }}>{mm}:{ss}</div>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.8)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
     </button>
   );
