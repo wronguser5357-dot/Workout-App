@@ -204,7 +204,7 @@ function WorkoutScreen({ day, weights, onComplete, onClose, onMinimize, onSaveSw
     const startReps  = parseInt(origEx.repRange) || 10;
 
     setSessionExercises(prev => prev.map((ex, i) =>
-      i === swappingExIdx ? { ...newEx, sets: ex.sets, repRange: ex.repRange, rpe: ex.rpe } : ex
+      i === swappingExIdx ? { ...newEx, sets: ex.sets, repRange: ex.repRange, rpe: ex.rpe, isMain: ex.isMain } : ex
     ));
     setSwappedIds(prev => ({ ...prev, [swappingExIdx]: origEx }));
     setSets(prev => {
@@ -241,11 +241,11 @@ function WorkoutScreen({ day, weights, onComplete, onClose, onMinimize, onSaveSw
       const logged = sets[ei].filter(s => s.logged);
       if (prog) {
         updates[ex.id] = { w: prog.nextWeight };
-        topLifts.push({ name: ex.name, w: prog.topWeight });
+        if (ex.isMain) topLifts.push({ name: ex.name, w: prog.topWeight });
       }
       if (logged.length) {
         exerciseLog.push({
-          id: ex.id, name: ex.name,
+          id: ex.id, name: ex.name, repRange: ex.repRange, isMain: !!ex.isMain,
           sets: logged.map(s => ({ weight: s.weight, reps: s.reps, rpe: s.rpe })),
         });
       }
@@ -559,6 +559,7 @@ function ExerciseCard({ ex, ei, exSets, allLogged, swapped, color, editingCell, 
                 </div>
               )}
               <h3 style={{ fontSize: 16, fontWeight: 700, color: allLogged ? '#9ca3af' : '#111827', lineHeight: 1.2 }}>{ex.name}</h3>
+              {ex.isMain && <span style={{ fontSize: 10, color: '#f97316', fontWeight: 800, background: '#fff7ed', padding: '2px 6px', borderRadius: 999, flexShrink: 0 }}>★ Main</span>}
             </div>
             <div style={{ display: 'flex', gap: 8, marginTop: 3, alignItems: 'center' }}>
               {swapped && <span style={{ fontSize: 10, color: '#f97316', fontWeight: 700, background: '#fff7ed', padding: '2px 6px', borderRadius: 4 }}>SUB</span>}

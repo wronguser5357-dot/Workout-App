@@ -41,6 +41,14 @@ function App() {
     try { return JSON.parse(localStorage.getItem('wapp_additions') || '{}'); }
     catch { return {}; }
   });
+  const [savedExerciseMeta, setSavedExerciseMeta] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('wapp_exercise_meta') || '{}'); }
+    catch { return {}; }
+  });
+  const [savedDayOrders, setSavedDayOrders] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('wapp_day_order') || '{}'); }
+    catch { return {}; }
+  });
   // Just the week number — "done this week" is DERIVED from history via session.week tag
   const [currentWeek, setCurrentWeek] = useState(() => {
     try { return parseInt(localStorage.getItem('wapp_week') || '1', 10); }
@@ -69,6 +77,8 @@ function App() {
   useEffect(() => { localStorage.setItem('wapp_day_names', JSON.stringify(savedDayNames)); }, [savedDayNames]);
   useEffect(() => { localStorage.setItem('wapp_deletions', JSON.stringify(savedDeletions)); }, [savedDeletions]);
   useEffect(() => { localStorage.setItem('wapp_additions', JSON.stringify(savedAdditions)); }, [savedAdditions]);
+  useEffect(() => { localStorage.setItem('wapp_exercise_meta', JSON.stringify(savedExerciseMeta)); }, [savedExerciseMeta]);
+  useEffect(() => { localStorage.setItem('wapp_day_order', JSON.stringify(savedDayOrders)); }, [savedDayOrders]);
   useEffect(() => { localStorage.setItem('wapp_week', String(currentWeek)); }, [currentWeek]);
 
   // Derive weekDone from history — sessions tagged with currentWeek, deduplicated
@@ -143,6 +153,8 @@ function App() {
     setSavedDayNames({});
     setSavedDeletions({});
     setSavedAdditions({});
+    setSavedExerciseMeta({});
+    setSavedDayOrders({});
     setCurrentWeek(1);
     setActiveWorkout(null);
     setWorkoutMinimized(false);
@@ -268,7 +280,7 @@ function App() {
   function handleSaveSwap(dayId, slotIdx, newEx) {
     setSavedSwaps(prev => ({
       ...prev,
-      [`${dayId}:${slotIdx}`]: { id: newEx.id, name: newEx.name },
+      [`${dayId}:${slotIdx}`]: { id: newEx.id, name: newEx.name, category: newEx.category },
     }));
   }
 
@@ -301,19 +313,30 @@ function App() {
   // Marks an exercise slot as deleted from the program plan.
   // originalSlot = index in PROGRAM_DAYS (stable, unaffected by prior deletions).
   function handleDeleteExercise(dayId, originalSlot) {
-    const addedMatch = String(originalSlot).match(/^add:(\d+)$/);
-    if (addedMatch) {
-      const idx = Number(addedMatch[1]);
-      const deleted = savedAdditions[dayId]?.[idx];
+    const slot = String(originalSlot);
+    if (slot.startsWith('add:')) {
+      const list = savedAdditions[dayId] || [];
+      const numericMatch = slot.match(/^add:(\d+)$/);
+      const idx = numericMatch ? Number(numericMatch[1]) : list.findIndex(ex => ex._slotId === slot);
+      const deleted = idx >= 0 ? list[idx] : null;
       setSavedAdditions(prev => ({
         ...prev,
-        [dayId]: (prev[dayId] || []).filter((_, i) => i !== idx),
+        [dayId]: (prev[dayId] || []).filter((ex, i) => i !== idx && ex._slotId !== slot),
       }));
+      setSavedDayOrders(prev => ({
+        ...prev,
+        [dayId]: (prev[dayId] || []).filter(item => item !== slot),
+      }));
+      setSavedExerciseMeta(prev => {
+        const next = { ...prev };
+        delete next[`${dayId}:${slot}`];
+        return next;
+      });
       if (deleted) {
         showUndo('Exercise deleted', () => {
           setSavedAdditions(prev => {
             const list = [...(prev[dayId] || [])];
-            list.splice(idx, 0, deleted);
+            list.splice(Math.max(0, idx), 0, deleted);
             return { ...prev, [dayId]: list };
           });
         });
@@ -321,8 +344,12 @@ function App() {
       return;
     }
 
-    const key = `${dayId}:${originalSlot}`;
+    const key = `${dayId}:${slot}`;
     setSavedDeletions(prev => ({ ...prev, [key]: true }));
+    setSavedDayOrders(prev => ({
+      ...prev,
+      [dayId]: (prev[dayId] || []).filter(item => item !== slot),
+    }));
     showUndo('Exercise deleted', () => {
       setSavedDeletions(prev => {
         const next = { ...prev };
@@ -333,17 +360,37 @@ function App() {
   }
 
   function handleAddExercise(dayId, newEx) {
+    const slotId = `add:${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
     const ex = {
       id: newEx.id,
       name: newEx.name,
+      category: newEx.category,
       sets: newEx.sets || 3,
       repRange: newEx.repRange || '10–12',
       rpe: newEx.rpe || 7,
+      isMain: !!newEx.isMain,
+      _slotId: slotId,
     };
     setSavedAdditions(prev => ({
       ...prev,
       [dayId]: [...(prev[dayId] || []), ex],
     }));
+    setSavedDayOrders(prev => {
+      const existing = prev[dayId];
+      return existing?.length ? { ...prev, [dayId]: [...existing, slotId] } : prev;
+    });
+  }
+
+  function handleEditExerciseMeta(dayId, originalSlot, patch) {
+    const key = `${dayId}:${originalSlot}`;
+    setSavedExerciseMeta(prev => ({
+      ...prev,
+      [key]: { ...(prev[key] || {}), ...patch },
+    }));
+  }
+
+  function handleReorderExercises(dayId, orderedSlots) {
+    setSavedDayOrders(prev => ({ ...prev, [dayId]: orderedSlots.map(String) }));
   }
 
   function handleCloseWorkout() {
@@ -353,18 +400,46 @@ function App() {
     workoutInstanceId.current = null;
   }
 
-  // PROGRAM_DAYS with saved exercise swaps + custom day names + deletions applied.
-  // _originalSlot is attached before filtering so ProgramScreen can reference it.
-  const effectiveDays = applyProgramSwaps(PROGRAM_DAYS, savedSwaps).map(day => ({
-    ...day,
-    name: savedDayNames[day.id] || day.name,
-    exercises: [
-      ...day.exercises
-        .map((ex, i) => ({ ...ex, _originalSlot: i }))
-        .filter(ex => !savedDeletions[`${day.id}:${ex._originalSlot}`]),
-      ...(savedAdditions[day.id] || []).map((ex, i) => ({ ...ex, _originalSlot: `add:${i}`, _added: true })),
-    ],
-  }));
+  // PROGRAM_DAYS with saved exercise swaps + custom day names + deletions/order/meta applied.
+  // _originalSlot remains stable so swaps/deletes/reorders do not scramble user data.
+  function applyExerciseMeta(dayId, ex, fallbackMain = false) {
+    const slot = String(ex._originalSlot);
+    const meta = savedExerciseMeta[`${dayId}:${slot}`] || {};
+    return {
+      ...ex,
+      isMain: meta.isMain ?? ex.isMain ?? fallbackMain ?? false,
+      repRange: meta.repRange || ex.repRange,
+    };
+  }
+
+  function orderExercises(dayId, exercises) {
+    const order = savedDayOrders[dayId] || [];
+    if (!order.length) return exercises;
+    const bySlot = new Map(exercises.map(ex => [String(ex._originalSlot), ex]));
+    const ordered = order.map(slot => bySlot.get(String(slot))).filter(Boolean);
+    const orderedSlots = new Set(order.map(String));
+    return [...ordered, ...exercises.filter(ex => !orderedSlots.has(String(ex._originalSlot)))];
+  }
+
+  const effectiveDays = applyProgramSwaps(PROGRAM_DAYS, savedSwaps).map(day => {
+    const baseExercises = day.exercises
+      .map((ex, i) => ({ ...ex, _originalSlot: i }))
+      .filter(ex => !savedDeletions[`${day.id}:${ex._originalSlot}`]);
+    const addedExercises = (savedAdditions[day.id] || []).map((ex, i) => ({
+      ...ex,
+      _originalSlot: ex._slotId || `add:${i}`,
+      _added: true,
+    }));
+    const withMeta = [...baseExercises, ...addedExercises].map((ex, i) => {
+      const defaultMain = i === 0 || /★|main|priority/i.test(ex.note || '');
+      return applyExerciseMeta(day.id, ex, defaultMain);
+    });
+    return {
+      ...day,
+      name: savedDayNames[day.id] || day.name,
+      exercises: orderExercises(day.id, withMeta),
+    };
+  });
 
   return (
     <>
@@ -394,7 +469,7 @@ function App() {
           )}
           <div className="screen-scroll">
             {tab === 'home'    && <HomeScreen    history={history} onStartWorkout={handleStartWorkout} weights={weights} programDays={effectiveDays} currentWeek={currentWeek} weekDone={weekDone} />}
-            {tab === 'program' && <ProgramScreen onStartWorkout={handleStartWorkout} history={history} programDays={effectiveDays} onEditSwap={handleSaveSwap} onRenameDay={handleRenameDay} onDeleteExercise={handleDeleteExercise} onAddExercise={handleAddExercise} currentWeek={currentWeek} weekDone={weekDone} onNextWeek={handleNextWeek} onPrevWeek={handlePrevWeek} />}
+            {tab === 'program' && <ProgramScreen onStartWorkout={handleStartWorkout} history={history} programDays={effectiveDays} onEditSwap={handleSaveSwap} onRenameDay={handleRenameDay} onDeleteExercise={handleDeleteExercise} onAddExercise={handleAddExercise} onEditExerciseMeta={handleEditExerciseMeta} onReorderExercises={handleReorderExercises} currentWeek={currentWeek} weekDone={weekDone} onNextWeek={handleNextWeek} onPrevWeek={handlePrevWeek} />}
             {tab === 'history' && <HistoryScreen history={history} onDeleteSession={handleDeleteSession} />}
             {tab === 'profile' && <ProfileScreen weights={weights} onUpdateWeight={handleUpdateWeight} tweaks={tweaks} onUpdateTweak={updateTweak} onResetOnboarding={() => { localStorage.removeItem('wapp_profile'); setOnboarded(false); }} onDeleteAll={() => { resetAllAppData(); setOnboarded(false); }} />}
           </div>
