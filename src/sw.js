@@ -1,7 +1,7 @@
 // Service Worker — Workout App
 // Cache-first for own assets, stale-while-revalidate for CDN/fonts.
 
-const CACHE = 'workout-v34';
+const CACHE = 'workout-v37';
 
 const SHELL = [
   './',
@@ -10,7 +10,6 @@ const SHELL = [
   './styles/main.css',
   './scripts/data.js',
   './scripts/components.jsx',
-  './scripts/Onboarding.jsx',
   './scripts/HomeScreen.jsx',
   './scripts/ProgramScreen.jsx',
   './scripts/WorkoutScreen.jsx',
@@ -21,11 +20,20 @@ const SHELL = [
   './assets/icons/apple-touch-icon.png',
 ];
 
-// Precache app shell on install
+// Cache the exact pinned runtime from index.html on first install too.
+// The page is not controlled yet when it first downloads React and Babel.
+async function precache() {
+  const cache = await caches.open(CACHE);
+  await cache.addAll(SHELL.map(url => new Request(url, { cache: 'reload' })));
+  const html = await (await cache.match('./index.html')).text();
+  const runtime = [...html.matchAll(/<script src="(https:\/\/unpkg\.com\/[^"]+)" integrity="([^"]+)"/g)];
+  await cache.addAll(runtime.map(([, url, integrity]) =>
+    new Request(url, { mode: 'cors', credentials: 'omit', integrity })));
+}
+
 self.addEventListener('install', event => {
   event.waitUntil(
-    caches.open(CACHE)
-      .then(cache => cache.addAll(SHELL))
+    precache()
       .then(() => self.skipWaiting())
   );
 });
@@ -35,7 +43,7 @@ self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
       .then(keys => Promise.all(
-        keys.filter(k => k !== CACHE).map(k => caches.delete(k))
+        keys.filter(k => k.startsWith('workout-v') && k !== CACHE).map(k => caches.delete(k))
       ))
       .then(() => self.clients.claim())
   );

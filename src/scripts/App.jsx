@@ -4,23 +4,37 @@
 
 const { useState, useEffect, useRef } = React;
 
-const TWEAK_DEFAULTS = {
-  restDuration: 90,
-  accentColor: '#478dff',
-};
+const TWEAK_DEFAULTS = { progression: {} };
 
 function App() {
-  const [onboarded, setOnboarded] = useState(() => !!localStorage.getItem('wapp_profile'));
+  const [historyLift, setHistoryLift] = useState(null);
   const [tab, setTab]             = useState(() => localStorage.getItem('wapp_tab') || 'home');
   const [activeWorkout, setActiveWorkout] = useState(null);
   const [tweaks, setTweaks] = useState(() => {
     try { return { ...TWEAK_DEFAULTS, ...JSON.parse(localStorage.getItem('wapp_tweaks') || '{}') }; }
     catch { return TWEAK_DEFAULTS; }
   });
-  const [history, setHistory] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('wapp_history')) || []; }
-    catch { return []; }
+  const [initialHistory] = useState(() => {
+    try { return parseHistory(localStorage.getItem('wapp_history')); }
+    catch { return null; }
   });
+  const [history, setHistory] = useState(initialHistory || []);
+  const [storageError, setStorageError] = useState(initialHistory ? '' :
+    'History could not be read. Export a backup in Profile before restoring your data.');
+
+  function changeHistory(update) {
+    try {
+      // Commit before dismissing the workout, including when storage is full.
+      const next = update(parseHistory(localStorage.getItem('wapp_history')));
+      localStorage.setItem('wapp_history', JSON.stringify(next));
+      setHistory(next);
+      setStorageError('');
+      return next;
+    } catch {
+      setStorageError('History not saved. Check free space or restore a valid backup, then retry.');
+      return null;
+    }
+  }
   const [weights, setWeights] = useState(() => {
     try { return JSON.parse(localStorage.getItem('wapp_weights')) || { ...DEFAULT_WEIGHTS }; }
     catch { return { ...DEFAULT_WEIGHTS }; }
@@ -38,7 +52,12 @@ function App() {
     catch { return {}; }
   });
   const [savedAdditions, setSavedAdditions] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('wapp_additions') || '{}'); }
+    try {
+      const days = JSON.parse(localStorage.getItem('wapp_additions') || '{}');
+      return Object.fromEntries(Object.entries(days).map(([id, list]) => [
+        id, list.map((ex, i) => ({ ...ex, _slotId: ex._slotId || 'add:' + i })),
+      ]));
+    }
     catch { return {}; }
   });
   const [savedExerciseMeta, setSavedExerciseMeta] = useState(() => {
@@ -54,7 +73,6 @@ function App() {
     try { return parseInt(localStorage.getItem('wapp_week') || '1', 10); }
     catch { return 1; }
   });
-  const [tweaksVisible, setTweaksVisible] = useState(false);
   const [workoutMinimized, setWorkoutMinimized] = useState(false);
   const [activePrevLog, setActivePrevLog] = useState({});
   const [pendingStartDay, setPendingStartDay] = useState(null);
@@ -64,39 +82,33 @@ function App() {
   const [workoutRecovery, setWorkoutRecovery] = useState(() => {
     try {
       const s = JSON.parse(localStorage.getItem('wapp_active_workout') || 'null');
-      return s?.day ? s : null;
+      return s?.day && !history.some(h => h.id === s.instanceId) ? s : null;
     } catch { return null; }
   });
   const workoutStartTime = useRef(null);
   const workoutInstanceId = useRef(null);
 
-  useEffect(() => { localStorage.setItem('wapp_tab', tab); }, [tab]);
-  useEffect(() => { localStorage.setItem('wapp_history', JSON.stringify(history)); }, [history]);
-  useEffect(() => { localStorage.setItem('wapp_weights', JSON.stringify(weights)); }, [weights]);
-  useEffect(() => { localStorage.setItem('wapp_program_swaps', JSON.stringify(savedSwaps)); }, [savedSwaps]);
-  useEffect(() => { localStorage.setItem('wapp_day_names', JSON.stringify(savedDayNames)); }, [savedDayNames]);
-  useEffect(() => { localStorage.setItem('wapp_deletions', JSON.stringify(savedDeletions)); }, [savedDeletions]);
-  useEffect(() => { localStorage.setItem('wapp_additions', JSON.stringify(savedAdditions)); }, [savedAdditions]);
-  useEffect(() => { localStorage.setItem('wapp_exercise_meta', JSON.stringify(savedExerciseMeta)); }, [savedExerciseMeta]);
-  useEffect(() => { localStorage.setItem('wapp_day_order', JSON.stringify(savedDayOrders)); }, [savedDayOrders]);
-  useEffect(() => { localStorage.setItem('wapp_week', String(currentWeek)); }, [currentWeek]);
+  function saveSetting(key, value) {
+    try { localStorage.setItem(key, value); }
+    catch { setStorageError('Changes not saved on this device. Check free space before closing.'); }
+  }
+
+  useEffect(() => { saveSetting('wapp_tab', tab); }, [tab]);
+  useEffect(() => { saveSetting('wapp_weights', JSON.stringify(weights)); }, [weights]);
+  useEffect(() => { saveSetting('wapp_program_swaps', JSON.stringify(savedSwaps)); }, [savedSwaps]);
+  useEffect(() => { saveSetting('wapp_day_names', JSON.stringify(savedDayNames)); }, [savedDayNames]);
+  useEffect(() => { saveSetting('wapp_deletions', JSON.stringify(savedDeletions)); }, [savedDeletions]);
+  useEffect(() => { saveSetting('wapp_additions', JSON.stringify(savedAdditions)); }, [savedAdditions]);
+  useEffect(() => { saveSetting('wapp_exercise_meta', JSON.stringify(savedExerciseMeta)); }, [savedExerciseMeta]);
+  useEffect(() => { saveSetting('wapp_day_order', JSON.stringify(savedDayOrders)); }, [savedDayOrders]);
+  useEffect(() => { saveSetting('wapp_week', String(currentWeek)); }, [currentWeek]);
 
   // Derive weekDone from history — sessions tagged with currentWeek, deduplicated
-  const weekDone = [...new Set(history.filter(h => h.week === currentWeek).map(h => h.dayId))];
-
-  useEffect(() => {
-    const handler = (e) => {
-      if (e.data?.type === '__activate_edit_mode')   setTweaksVisible(true);
-      if (e.data?.type === '__deactivate_edit_mode') setTweaksVisible(false);
-    };
-    window.addEventListener('message', handler);
-    window.parent.postMessage({ type: '__edit_mode_available' }, '*');
-    return () => window.removeEventListener('message', handler);
-  }, []);
+  const weekDone = [...new Set(history.filter(h => h.type !== 'cardio' && h.week === currentWeek).map(h => h.dayId))];
 
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return;
-    let refreshing = false;
+    let refreshing = !navigator.serviceWorker.controller;
     navigator.serviceWorker.getRegistration().then(reg => {
       if (!reg) return;
       if (reg.waiting) setUpdateAvailable(true);
@@ -119,18 +131,10 @@ function App() {
     return () => navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
   }, []);
 
-  // Reset stale lime-green accent
-  useEffect(() => {
-    if (tweaks.accentColor === '#d4ff47') {
-      updateTweak('accentColor', '#478dff');
-    }
-  }, []);
-
   function updateTweak(key, val) {
     const next = { ...tweaks, [key]: val };
     setTweaks(next);
-    localStorage.setItem('wapp_tweaks', JSON.stringify(next));
-    window.parent.postMessage({ type: '__edit_mode_set_keys', edits: next }, '*');
+    saveSetting('wapp_tweaks', JSON.stringify(next));
   }
 
   function makeWorkoutInstanceId(dayId) {
@@ -148,6 +152,10 @@ function App() {
   function resetAllAppData() {
     WAPP_STORAGE_KEYS.forEach(k => localStorage.removeItem(k));
     setHistory([]);
+    setHistoryLift(null);
+    setStorageError('');
+    setUndoToast(null);
+    setTweaks(TWEAK_DEFAULTS);
     setWeights({ ...DEFAULT_WEIGHTS });
     setSavedSwaps({});
     setSavedDayNames({});
@@ -164,11 +172,15 @@ function App() {
     setTab('home');
   }
 
-  function buildPrevLog(dayId) {
-    const lastSession = [...history].reverse().find(h => h.dayId === dayId && h.exerciseLog);
-    const log = {};
-    if (lastSession?.exerciseLog) {
-      lastSession.exerciseLog.forEach(e => { log[e.id] = e.sets; });
+  function buildPrevLog() {
+    const log = Object.create(null);
+    for (const session of [...history].sort((a,b) => a.date - b.date)) {
+      for (const ex of session.exerciseLog || []) {
+        if (!ex.sets.length) continue;
+        const byNumber = [];
+        ex.sets.forEach((set, i) => { byNumber[(set.setNumber || i + 1) - 1] = set; });
+        log[ex.id] = { date: session.date, sets: byNumber };
+      }
     }
     return log;
   }
@@ -193,8 +205,8 @@ function App() {
     workoutStartTime.current = Date.now();
     workoutInstanceId.current = makeWorkoutInstanceId(day.id);
     setWorkoutMinimized(false);
-    setActivePrevLog(buildPrevLog(day.id));
-    setActiveWorkout(day);
+    setActivePrevLog(buildPrevLog());
+    setActiveWorkout({ ...day, week: day.week ?? currentWeek });
   }
 
   function handleStartWorkout(day) {
@@ -213,49 +225,66 @@ function App() {
       const upgraded = { ...workoutRecovery, instanceId: workoutInstanceId.current };
       localStorage.setItem('wapp_active_workout', JSON.stringify(upgraded));
     }
-    setActivePrevLog(buildPrevLog(day.id));
+    setActivePrevLog(buildPrevLog());
     setWorkoutMinimized(false);
-    setActiveWorkout(day);
+    setActiveWorkout({ ...day, week: day.week ?? currentWeek });
     setWorkoutRecovery(null);
   }
 
+  useEffect(() => {
+    if (!workoutRecovery || !Number.isFinite(workoutRecovery.startTime)) return;
+    const check = () => {
+      if (Date.now() >= workoutRecovery.startTime + WORKOUT_LIMIT) handleRecoverWorkout();
+    };
+    const timer = setInterval(check, 1000);
+    document.addEventListener('visibilitychange', check);
+    check();
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, [workoutRecovery]);
+
   function handleDiscardRecovery() {
+    if (!window.confirm('Discard this unfinished session and its logged sets?')) return;
     localStorage.removeItem('wapp_active_workout');
     setWorkoutRecovery(null);
   }
 
   function handleWorkoutComplete(result) {
-    // Tag the session with the current training week
-    const newEntry = {
-      id: 'h' + Date.now(),
-      dayId: result.dayId, name: result.name, date: result.date,
-      sets: result.sets, duration: result.duration || 55, topLifts: result.topLifts || [],
-      exerciseLog: result.exerciseLog || [],
-      notes: result.notes || '',
-      week: currentWeek,
-    };
-    setHistory(prev => [...prev, newEntry]);
+    const { weightUpdates, ...session } = result;
+    const entry = { ...session, id: workoutInstanceId.current, week: activeWorkout.week };
+    const saved = changeHistory(list => [...list.filter(h => h.id !== entry.id), entry]);
+    if (!saved) {
+      setWorkoutMinimized(false);
+      return false;
+    }
+    localStorage.removeItem('wapp_active_workout');
 
-    if (result.weightUpdates) {
+    if (weightUpdates) {
       setWeights(prev => {
         const next = { ...prev };
-        Object.entries(result.weightUpdates).forEach(([id, { w }]) => { next[id] = { w }; });
+        Object.entries(weightUpdates).forEach(([id, { w }]) => { next[id] = { w }; });
         return next;
       });
     }
 
-    // Auto-advance week if all 4 days are now done (check against existing history + new entry)
-    const doneThisWeek = [...new Set(
-      [...history, newEntry].filter(h => h.week === currentWeek).map(h => h.dayId)
-    )];
-    if (['A','B','C','D'].every(id => doneThisWeek.includes(id))) {
+    const done = new Set(saved.filter(h => h.week === currentWeek).map(h => h.dayId));
+    if (entry.week === currentWeek && effectiveDays.every(day => done.has(day.id))) {
       setCurrentWeek(w => w + 1);
     }
 
-    setActiveWorkout(null);
-    setWorkoutMinimized(false);
-    workoutStartTime.current = null;
-    workoutInstanceId.current = null;
+    handleCloseWorkout();
+    return true;
+  }
+
+  function handleCardio({ activity, duration, date, notes }) {
+    const entry = {
+      id: makeWorkoutInstanceId('cardio'), type: 'cardio', activity,
+      name: activity === 'zone2' ? 'Zone 2' : 'Sprints',
+      date, duration, notes, week: currentWeek, sets: 0,
+    };
+    return !!changeHistory(list => [...list, entry]);
   }
 
   function handleNextWeek() { setCurrentWeek(w => w + 1); }
@@ -267,10 +296,10 @@ function App() {
 
   function handleDeleteSession(id) {
     const deleted = history.find(h => h.id === id);
-    setHistory(prev => prev.filter(h => h.id !== id));
+    if (!changeHistory(list => list.filter(h => h.id !== id))) return;
     if (deleted) {
       showUndo('Session deleted', () => {
-        setHistory(prev => [...prev, deleted].sort((a, b) => a.date - b.date));
+        changeHistory(prev => [...prev.filter(h => h.id !== id), deleted].sort((a, b) => a.date - b.date));
       });
     }
   }
@@ -284,28 +313,6 @@ function App() {
     }));
   }
 
-  function handleStartFresh() {
-    resetAllAppData();
-    // onboarded is already false, so no change needed — just resets backing data
-  }
-
-  function handleOnboardingComplete(profile) {
-    localStorage.setItem('wapp_profile', JSON.stringify(profile));
-    if (profile.liftWeights) {
-      setWeights(prev => {
-        const next = { ...prev };
-        Object.entries(profile.liftWeights).forEach(([id, w]) => { next[id] = { w }; });
-        return next;
-      });
-    }
-    setOnboarded(true);
-  }
-
-  if (!onboarded) {
-    return <OnboardingFlow onComplete={handleOnboardingComplete} onStartFresh={handleStartFresh} />;
-  }
-
-  const accent = tweaks.accentColor || '#478dff';
   function handleRenameDay(dayId, newName) {
     setSavedDayNames(prev => ({ ...prev, [dayId]: newName }));
   }
@@ -316,22 +323,12 @@ function App() {
     const slot = String(originalSlot);
     if (slot.startsWith('add:')) {
       const list = savedAdditions[dayId] || [];
-      const numericMatch = slot.match(/^add:(\d+)$/);
-      const idx = numericMatch ? Number(numericMatch[1]) : list.findIndex(ex => ex._slotId === slot);
+      const idx = list.findIndex(ex => ex._slotId === slot);
       const deleted = idx >= 0 ? list[idx] : null;
       setSavedAdditions(prev => ({
         ...prev,
         [dayId]: (prev[dayId] || []).filter((ex, i) => i !== idx && ex._slotId !== slot),
       }));
-      setSavedDayOrders(prev => ({
-        ...prev,
-        [dayId]: (prev[dayId] || []).filter(item => item !== slot),
-      }));
-      setSavedExerciseMeta(prev => {
-        const next = { ...prev };
-        delete next[`${dayId}:${slot}`];
-        return next;
-      });
       if (deleted) {
         showUndo('Exercise deleted', () => {
           setSavedAdditions(prev => {
@@ -346,10 +343,6 @@ function App() {
 
     const key = `${dayId}:${slot}`;
     setSavedDeletions(prev => ({ ...prev, [key]: true }));
-    setSavedDayOrders(prev => ({
-      ...prev,
-      [dayId]: (prev[dayId] || []).filter(item => item !== slot),
-    }));
     showUndo('Exercise deleted', () => {
       setSavedDeletions(prev => {
         const next = { ...prev };
@@ -394,6 +387,7 @@ function App() {
   }
 
   function handleCloseWorkout() {
+    setPendingStartDay(null);
     setActiveWorkout(null);
     setWorkoutMinimized(false);
     workoutStartTime.current = null;
@@ -408,6 +402,7 @@ function App() {
     return {
       ...ex,
       isMain: meta.isMain ?? ex.isMain ?? fallbackMain ?? false,
+      sets: meta.sets ?? ex.sets,
       repRange: meta.repRange || ex.repRange,
     };
   }
@@ -425,9 +420,10 @@ function App() {
     const baseExercises = day.exercises
       .map((ex, i) => ({ ...ex, _originalSlot: i }))
       .filter(ex => !savedDeletions[`${day.id}:${ex._originalSlot}`]);
-    const addedExercises = (savedAdditions[day.id] || []).map((ex, i) => ({
+    const addedExercises = (savedAdditions[day.id] || []).map(ex => ({
       ...ex,
-      _originalSlot: ex._slotId || `add:${i}`,
+      ...savedSwaps[`${day.id}:${ex._slotId}`],
+      _originalSlot: ex._slotId,
       _added: true,
     }));
     const withMeta = [...baseExercises, ...addedExercises].map((ex, i) => {
@@ -443,8 +439,10 @@ function App() {
 
   return (
     <>
-      {activeWorkout && !workoutMinimized ? (
-        <WorkoutScreen
+      {storageError && <div className="storage-warning" role="alert">{storageError}</div>}
+      {activeWorkout && (
+        <div className="workout-wrapper" style={{ display: workoutMinimized ? 'none' : 'contents' }}>
+        <WorkoutScreen key={workoutInstanceId.current}
           day={activeWorkout}
           weights={weights}
           onComplete={handleWorkoutComplete}
@@ -455,10 +453,12 @@ function App() {
           workoutInstanceId={workoutInstanceId.current}
           prevLog={activePrevLog}
           prBaselines={buildPrBaselines()}
-          restDuration={tweaks.restDuration || 90}
+          progression={tweaks.progression}
           history={history}
         />
-      ) : (
+        </div>
+      )}
+      {(!activeWorkout || workoutMinimized) && (
         <>
           {activeWorkout && workoutMinimized && (
             <WorkoutBanner
@@ -467,13 +467,13 @@ function App() {
               onResume={() => setWorkoutMinimized(false)}
             />
           )}
-          <div className="screen-scroll">
-            {tab === 'home'    && <HomeScreen    history={history} onStartWorkout={handleStartWorkout} weights={weights} programDays={effectiveDays} currentWeek={currentWeek} weekDone={weekDone} />}
+          <div className="screen-scroll" key={tab}>
+            {tab === 'home'    && <HomeScreen onCardio={handleCardio} onViewLift={id => { setHistoryLift(id); setTab('history'); }} onNextWeek={handleNextWeek} onPrevWeek={handlePrevWeek} activeWorkout={activeWorkout} onResume={() => setWorkoutMinimized(false)} history={history} onStartWorkout={handleStartWorkout} weights={weights} programDays={effectiveDays} currentWeek={currentWeek} weekDone={weekDone} />}
             {tab === 'program' && <ProgramScreen onStartWorkout={handleStartWorkout} history={history} programDays={effectiveDays} onEditSwap={handleSaveSwap} onRenameDay={handleRenameDay} onDeleteExercise={handleDeleteExercise} onAddExercise={handleAddExercise} onEditExerciseMeta={handleEditExerciseMeta} onReorderExercises={handleReorderExercises} currentWeek={currentWeek} weekDone={weekDone} onNextWeek={handleNextWeek} onPrevWeek={handlePrevWeek} />}
-            {tab === 'history' && <HistoryScreen history={history} onDeleteSession={handleDeleteSession} />}
-            {tab === 'profile' && <ProfileScreen weights={weights} onUpdateWeight={handleUpdateWeight} tweaks={tweaks} onUpdateTweak={updateTweak} onResetOnboarding={() => { localStorage.removeItem('wapp_profile'); setOnboarded(false); }} onDeleteAll={() => { resetAllAppData(); setOnboarded(false); }} />}
+            {tab === 'history' && <HistoryScreen initialLift={historyLift} onChooseLift={setHistoryLift} weights={weights} history={history} onDeleteSession={handleDeleteSession} />}
+            {tab === 'profile' && <ProfileScreen weights={weights} onUpdateWeight={handleUpdateWeight} tweaks={tweaks} onUpdateTweak={updateTweak} programDays={effectiveDays} onDeleteAll={resetAllAppData} />}
           </div>
-          <NavBar tab={tab} setTab={setTab} workoutActive={false} />
+          <NavBar tab={tab} setTab={next => { setHistoryLift(null); setTab(next); }} workoutActive={false} />
         </>
       )}
 
@@ -560,25 +560,6 @@ function App() {
         </div>
       )}
 
-      {/* Tweaks panel */}
-      <div id="tweaks-panel" className={tweaksVisible ? 'visible' : ''}>
-        <p style={{ fontSize: 12, fontWeight: 700, color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 16 }}>Tweaks</p>
-        <div className="tweak-row" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 8 }}>
-          <span className="tweak-label">Rest timer: {tweaks.restDuration}s</span>
-          <input type="range" min={30} max={180} step={15} value={tweaks.restDuration}
-            onChange={e => updateTweak('restDuration', Number(e.target.value))}
-            style={{ width: '100%', accentColor: accent }} />
-        </div>
-        <div className="tweak-row">
-          <span className="tweak-label">Accent</span>
-          <div style={{ display: 'flex', gap: 8 }}>
-            {['#478dff','#f97316','#0891b2','#7c3aed'].map(c => (
-              <button key={c} onClick={() => updateTweak('accentColor', c)}
-                style={{ width: 24, height: 24, borderRadius: '50%', background: c, border: tweaks.accentColor === c ? '2px solid #fff' : '2px solid transparent', outline: tweaks.accentColor === c ? `2px solid ${c}` : 'none', cursor: 'pointer' }} />
-            ))}
-          </div>
-        </div>
-      </div>
     </>
   );
 }
@@ -605,7 +586,7 @@ class ErrorBoundary extends React.Component {
               </svg>
             </div>
             <h2 style={{ fontSize: 19, fontWeight: 800, color: '#111827', marginBottom: 6, letterSpacing: '-0.01em' }}>Something went wrong</h2>
-            <p style={{ fontSize: 13, color: '#6b7280', lineHeight: 1.5, marginBottom: 20 }}>Your data is saved. Reloading should get you back on track.</p>
+            <p style={{ fontSize: 13, color: '#6b7280', lineHeight: 1.5, marginBottom: 20 }}>Reload to reopen the last saved state.</p>
             <button onClick={() => window.location.reload()}
               style={{ width: '100%', padding: '14px', borderRadius: 12, background: ACCENT, border: 'none', color: '#fff', fontWeight: 700, fontSize: 15, cursor: 'pointer', fontFamily: 'inherit' }}>
               Reload app

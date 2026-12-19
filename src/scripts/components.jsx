@@ -12,17 +12,13 @@ function NavBar({ tab, setTab, workoutActive }) {
     { id: 'profile', label: 'Profile', icon: (a) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={a?2.5:1.8} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg> },
   ];
   return (
-    <nav style={{ height: 'calc(72px + env(safe-area-inset-bottom))', paddingBottom: 'env(safe-area-inset-bottom)', borderTop: '1px solid #eceef2', display: 'flex', background: 'rgba(255,255,255,0.92)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)', flexShrink: 0, position: 'relative', zIndex: 10, boxShadow: '0 -4px 20px rgba(16,24,40,0.04)' }}>
-      {tabs.map(t => {
-        const active = tab === t.id;
-        return (
-          <button key={t.id} onClick={() => setTab(t.id)} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, background: 'none', border: 'none', cursor: 'pointer', color: active ? ACCENT : '#9ca3af', fontFamily: 'inherit', fontSize: 10, fontWeight: active ? 800 : 600, letterSpacing: '0.04em', transition: 'color 0.15s', position: 'relative' }}>
-            <span style={{ position: 'absolute', top: 0, width: 36, height: 3, borderRadius: '0 0 3px 3px', background: active ? ACCENT : 'transparent', transition: 'background 0.2s' }} />
-            <span style={{ width: 22, height: 22, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{t.icon(active)}</span>
-            {t.label.toUpperCase()}
-          </button>
-        );
-      })}
+    <nav className="app-nav" aria-label="Workout">
+      {tabs.map(t => (
+        <button key={t.id} aria-current={tab === t.id ? 'page' : undefined} onClick={() => setTab(t.id)}>
+          {t.icon(tab === t.id)}
+          {t.label}
+        </button>
+      ))}
     </nav>
   );
 }
@@ -119,8 +115,10 @@ function SwapSheet({ exercise, onSwap, onClose, color, title = 'Swap exercise', 
     try { return JSON.parse(localStorage.getItem('wapp_custom_exercises') || '[]'); }
     catch { return []; }
   });
-  const group   = SWAP_GROUPS[exercise.id];
+  const group = exerciseGroup(exercise);
   const groupMeta = SWAP_CATEGORY_META[group];
+  const [customGroup, setCustomGroup] = useState(groupMeta ? group : 'custom');
+  const [filter, setFilter] = useState(groupMeta ? 'suggested' : 'all');
   const query   = custom.trim().toLowerCase();
   const trimmed = custom.trim();
 
@@ -129,7 +127,7 @@ function SwapSheet({ exercise, onSwap, onClose, color, title = 'Swap exercise', 
       ...item,
       category,
       categoryLabel: SWAP_CATEGORY_META[category]?.label || 'Exercise',
-      categoryShort: SWAP_CATEGORY_META[category]?.shortLabel || 'Exercise',
+      categoryShort: SWAP_CATEGORY_META[category]?.label || 'Other',
     };
   }
 
@@ -144,18 +142,19 @@ function SwapSheet({ exercise, onSwap, onClose, color, title = 'Swap exercise', 
   }
 
   const fallbackCandidates = uniqueById(Object.entries(SWAP_CANDIDATES).flatMap(([cat, list]) => list.map(item => withCategory(item, cat))));
-  const candidates = uniqueById(group ? (SWAP_CANDIDATES[group] || []).map(item => withCategory(item, group)) : fallbackCandidates)
-    .filter(c => !excludeCurrent || c.id !== exercise.id)
-    .filter(c => !query || c.name.toLowerCase().includes(query))
-    .slice(0, query ? 8 : 10);
+  function matches(item) {
+    if (excludeCurrent && item.id === exercise.id) return false;
+    const muscle = primaryMuscle(item);
+    if (filter === 'suggested' && !query && exerciseGroup(item) !== group) return false;
+    if (filter !== 'all' && filter !== 'suggested' && muscle !== filter) return false;
+    return !query || (item.name + ' ' + muscle + ' ' + (SWAP_CATEGORY_META[exerciseGroup(item)]?.shortLabel || '')).toLowerCase().includes(query);
+  }
+  const candidates = fallbackCandidates.filter(matches);
   const customMatches = savedCustom
-    .filter(c => !excludeCurrent || c.id !== exercise.id)
-    .filter(c => query || !group || !c.category || c.category === group)
-    .filter(c => !query || c.name.toLowerCase().includes(query))
-    .map(c => withCategory(c, c.category || group))
+    .filter(matches)
+    .map(c => withCategory(c, c.category || 'custom'))
     .slice()
-    .sort((a, b) => (b.lastUsedAt || b.createdAt || 0) - (a.lastUsedAt || a.createdAt || 0))
-    .slice(0, 8);
+    .sort((a, b) => (b.lastUsedAt || b.createdAt || 0) - (a.lastUsedAt || a.createdAt || 0));
 
   function persistCustomExercise(ex) {
     if (!ex.name || !ex.id.startsWith('custom-')) return ex;
@@ -172,8 +171,9 @@ function SwapSheet({ exercise, onSwap, onClose, color, title = 'Swap exercise', 
     const next = [
       saved,
       ...savedCustom.filter(item => item.id !== ex.id),
-    ].slice(0, 60);
-    localStorage.setItem('wapp_custom_exercises', JSON.stringify(next));
+    ];
+    try { localStorage.setItem('wapp_custom_exercises', JSON.stringify(next)); }
+    catch { window.alert('Could not save the custom exercise library. Check available device storage.'); }
     setSavedCustom(next);
     return saved;
   }
@@ -187,8 +187,10 @@ function SwapSheet({ exercise, onSwap, onClose, color, title = 'Swap exercise', 
 
   function handleCustomSwap() {
     if (!trimmed) return;
+    const match = [...savedCustom, ...fallbackCandidates].find(item => item.name.toLowerCase() === query);
+    if (match) return handlePick(match);
     const slug = trimmed.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || Date.now().toString(36);
-    handlePick(withCategory({ id: 'custom-' + slug, name: trimmed }, group));
+    handlePick(withCategory({ id: 'custom-' + slug, name: trimmed }, customGroup));
   }
 
   function ExerciseOption({ item, source }) {
@@ -261,20 +263,42 @@ function SwapSheet({ exercise, onSwap, onClose, color, title = 'Swap exercise', 
               Use
             </button>
           </div>
+          {trimmed && ![...savedCustom, ...fallbackCandidates].some(c => c.name.toLowerCase() === query) && (
+            <label className="category-picker">
+              Movement
+              <select value={customGroup} onChange={e => setCustomGroup(e.target.value)}>
+                <option value="custom">Other</option>
+                {Object.entries(SWAP_CATEGORY_META).map(([key, meta]) =>
+                  <option key={key} value={key}>{meta.label}</option>)}
+              </select>
+            </label>
+          )}
         </div>
 
+        <label className="library-filter">
+          Exercise library
+          <select value={filter} aria-label="Filter exercises" onChange={e => {
+            const value = e.target.value;
+            setFilter(value);
+            setCustomGroup(Object.keys(SWAP_CATEGORY_META).find(k => SWAP_CATEGORY_META[k].muscle === value) || (value === 'suggested' ? group : 'custom'));
+          }}>
+            {groupMeta && <option value="suggested">Suggested</option>}
+            <option value="all">All muscles</option>
+            {MUSCLES.map(name => <option key={name}>{name}</option>)}
+          </select>
+        </label>
         {/* Candidates list */}
-        <div className="swap-sheet-list">
+        <div key={filter + query} className="swap-sheet-list">
           {customMatches.length > 0 && (
             <>
-              <p style={{ fontSize: 11, fontWeight: 800, color: '#7c3aed', letterSpacing: '0.08em', textTransform: 'uppercase', margin: '6px 0 10px' }}>{groupMeta ? `Your custom ${groupMeta.shortLabel.toLowerCase()} list` : 'Your custom list'}</p>
+              <p style={{ fontSize: 11, fontWeight: 800, color: '#7c3aed', letterSpacing: '0.08em', textTransform: 'uppercase', margin: '6px 0 10px' }}>Your custom list</p>
               {customMatches.map(c => <ExerciseOption key={c.id} item={c} source="custom" />)}
             </>
           )}
 
           {candidates.length > 0 && (
             <>
-              <p style={{ fontSize: 11, fontWeight: 800, color: '#9ca3af', letterSpacing: '0.08em', textTransform: 'uppercase', margin: customMatches.length ? '18px 0 10px' : '6px 0 10px' }}>{groupMeta ? `Suggested ${groupMeta.shortLabel.toLowerCase()} exercises` : 'Suggested exercises'}</p>
+              <p style={{ fontSize: 11, fontWeight: 800, color: '#9ca3af', letterSpacing: '0.08em', textTransform: 'uppercase', margin: customMatches.length ? '18px 0 10px' : '6px 0 10px' }}>{filter === 'suggested' && !query ? groupMeta.label : 'Exercises'} ({candidates.length})</p>
               {candidates.map(c => <ExerciseOption key={c.id} item={c} source="suggested" />)}
             </>
           )}
@@ -304,16 +328,6 @@ function WorkoutBanner({ day, startTime, onResume }) {
   const mm = Math.floor(elapsed / 60).toString().padStart(2, '0');
   const ss = (elapsed % 60).toString().padStart(2, '0');
 
-  // Rest countdown while minimised — the workout persists its rest timer to
-  // localStorage every change, so the banner can surface it without owning state
-  const restSecs = (() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem('wapp_active_workout') || 'null');
-      if (saved?.restTimer?.endsAt > Date.now()) return Math.ceil((saved.restTimer.endsAt - Date.now()) / 1000);
-    } catch (e) {}
-    return 0;
-  })();
-
   return (
     <button onClick={onResume}
       style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '10px 20px', background: dayGradient(day.id), border: 'none', cursor: 'pointer', fontFamily: 'inherit', flexShrink: 0, textAlign: 'left', boxShadow: '0 4px 16px rgba(16,24,40,0.15)' }}>
@@ -322,12 +336,9 @@ function WorkoutBanner({ day, startTime, onResume }) {
       <div style={{ flex: 1 }}>
         <div style={{ fontSize: 13, fontWeight: 700, color: '#fff' }}>{day.name}</div>
         <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.75)' }}>
-          {restSecs > 0 ? `Resting — ${restSecs}s left` : 'Workout in progress — tap to return'}
+          Workout in progress
         </div>
       </div>
-      {restSecs > 0 && (
-        <span style={{ fontSize: 12, fontWeight: 800, color: '#fff', background: 'rgba(255,255,255,0.18)', padding: '3px 9px', borderRadius: 8, fontVariantNumeric: 'tabular-nums' }}>{restSecs}s</span>
-      )}
       <div style={{ fontSize: 18, fontWeight: 800, color: '#fff', fontVariantNumeric: 'tabular-nums', letterSpacing: '0.02em', fontFamily: "'Sora', sans-serif" }}>{mm}:{ss}</div>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.8)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
     </button>

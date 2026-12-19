@@ -17,7 +17,7 @@ function SwipeableExRow({ children, onDelete, editing, isLast }) {
   useEffect(() => { if (!editing) { setSettled(true); setOffset(0); } }, [editing]);
 
   function onTouchStart(e) {
-    if (!editing) return;
+    if (!editing || e.target.closest('button, input, select')) return;
     startX.current    = e.touches[0].clientX;
     startY.current    = e.touches[0].clientY;
     startOff.current  = offset;
@@ -35,7 +35,6 @@ function SwipeableExRow({ children, onDelete, editing, isLast }) {
       return;
     }
     if (direction.current === 'v') return;
-    e.preventDefault();
     setOffset(Math.max(0, Math.min(DELETE_W, startOff.current - dx)));
   }
 
@@ -53,7 +52,7 @@ function SwipeableExRow({ children, onDelete, editing, isLast }) {
   return (
     <div style={{ position: 'relative', overflow: 'hidden', borderBottom: isLast ? 'none' : '1px solid #f9fafb', transform: 'translateZ(0)', WebkitTransform: 'translateZ(0)' }}>
       <div style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: DELETE_W, background: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <button onClick={() => { setOffset(0); onDelete(); }}
+        <button aria-label="Delete exercise" tabIndex={offset ? 0 : -1} onClick={() => { setOffset(0); onDelete(); }}
           style={{ width: '100%', height: '100%', background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
             <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/>
@@ -65,7 +64,8 @@ function SwipeableExRow({ children, onDelete, editing, isLast }) {
         onTouchStart={onTouchStart}
         onTouchMove={onTouchMove}
         onTouchEnd={onTouchEnd}
-        style={{ transform: `translateX(-${offset}px)`, transition: settled ? (offset === 0 ? snap : spring) : 'none', background: '#fff' }}>
+        onTouchCancel={onTouchEnd}
+        style={{ touchAction: 'pan-y', transform: `translateX(-${offset}px)`, transition: settled ? (offset === 0 ? snap : spring) : 'none', background: '#fff' }}>
         {children}
       </div>
     </div>
@@ -73,24 +73,15 @@ function SwipeableExRow({ children, onDelete, editing, isLast }) {
 }
 
 function ProgramScreen({ onStartWorkout, history, programDays = PROGRAM_DAYS, onEditSwap, onRenameDay, onDeleteExercise, onAddExercise, onEditExerciseMeta, onReorderExercises, currentWeek = 1, weekDone = [], onNextWeek, onPrevWeek }) {
-  const [expanded, setExpanded]       = useState(null);
+  const [selected, setSelected] = useState(() => programDays.find(d => !weekDone.includes(d.id))?.id || programDays[0].id);
   const [editingDay, setEditingDay]   = useState(null);
   const [renamingDay, setRenamingDay] = useState(null);
   const [renameVal, setRenameVal]     = useState('');
   const [swappingEx, setSwappingEx]   = useState(null);
   const [addingDay, setAddingDay]     = useState(null);
   const [dragState, setDragState]     = useState(null); // { dayId, from, over }
-  const cardRefs = useRef({});
   const rowRefs  = useRef({});
   const dragRef  = useRef({ timer: null, day: null, from: null });
-
-  useEffect(() => {
-    if (!expanded) return;
-    const timer = setTimeout(() => {
-      cardRefs.current[expanded]?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    }, 80);
-    return () => clearTimeout(timer);
-  }, [expanded]);
 
   useEffect(() => () => clearTimeout(dragRef.current.timer), []);
 
@@ -156,200 +147,135 @@ function ProgramScreen({ onStartWorkout, history, programDays = PROGRAM_DAYS, on
     setAddingDay(null);
   }
 
-  function handleRepRangeChange(dayId, slot, value) {
-    onEditExerciseMeta && onEditExerciseMeta(dayId, slot, { repRange: value });
-  }
-
   function toggleMainLift(dayId, slot, ex) {
     onEditExerciseMeta && onEditExerciseMeta(dayId, slot, { isMain: !ex.isMain });
   }
 
+  const day = programDays.find(d => d.id === selected) || programDays[0];
+  const editing = editingDay === day.id;
+  const stats = trainingWeek(programDays, history, currentWeek);
+  const scale = Math.max(1, ...stats.groups.flatMap(g => [g.target, g.done]));
+
   return (
-    <div style={{ padding: '28px 20px 0', position: 'relative' }}>
-
-      {/* Header + week navigation */}
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 24 }}>
-        <div>
-          <h1 style={{ fontSize: 24, fontWeight: 800, letterSpacing: '-0.02em', marginBottom: 4, color: '#111827' }}>4-Day Split</h1>
-          <p style={{ fontSize: 13, color: '#9ca3af' }}>Upper / Lower · Hypertrophy focus · Block {Math.ceil(currentWeek / 6)} of 3</p>
+    <div className="training-page program-page">
+      <header className="page-heading">
+        <h1>Program</h1>
+        <div className="week-control">
+          <button aria-label="Previous week" disabled={currentWeek <= 1} onClick={onPrevWeek}>&#8249;</button>
+          <b>Week {currentWeek}</b>
+          <button aria-label="Next week" onClick={onNextWeek}>&#8250;</button>
         </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#fff', border: '1px solid #eceef2', borderRadius: 12, padding: '6px 10px', boxShadow: '0 1px 2px rgba(16,24,40,0.03), 0 10px 24px rgba(16,24,40,0.05)', flexShrink: 0, marginTop: 2 }}>
-          <button onClick={onPrevWeek} disabled={currentWeek <= 1}
-            style={{ width: 26, height: 26, borderRadius: 8, background: currentWeek <= 1 ? '#f9fafb' : '#f3f4f6', border: 'none', color: currentWeek <= 1 ? '#d1d5db' : '#374151', fontSize: 16, fontWeight: 700, cursor: currentWeek <= 1 ? 'default' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1 }}>
-            ‹
+      </header>
+      <div className="program-days">
+        {programDays.map(d => (
+          <button key={d.id} aria-pressed={day.id === d.id} aria-label={'Day ' + d.id + ': ' + d.name}
+            onClick={() => {
+              setSelected(d.id);
+              setEditingDay(null);
+              setRenamingDay(null);
+            }}>
+            <b>{d.id}{weekDone.includes(d.id) && <span aria-label="Completed">&#10003;</span>}</b>
+            <small>{d.shortDay}</small>
           </button>
-          <div style={{ textAlign: 'center', minWidth: 54 }}>
-            <div style={{ fontSize: 13, fontWeight: 800, color: '#111827', lineHeight: 1 }}>Week {currentWeek}</div>
-            <div style={{ fontSize: 10, color: '#9ca3af', fontWeight: 600, marginTop: 2 }}>{weekDone.length}/4 done</div>
-          </div>
-          <button onClick={onNextWeek}
-            style={{ width: 26, height: 26, borderRadius: 8, background: '#f3f4f6', border: 'none', color: '#374151', fontSize: 16, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1 }}>
-            ›
-          </button>
-        </div>
-      </div>
-
-      {programDays.map(day => {
-        const color     = DAY_COLORS[day.id];
-        const done      = weekDone.includes(day.id);
-        const open      = expanded === day.id;
-        const editing   = editingDay === day.id;
-        const totalSets = day.exercises.reduce((a,b) => a+b.sets, 0);
-        const mainCount = day.exercises.filter(ex => ex.isMain).length;
-
-        return (
-          <div key={day.id} ref={el => cardRefs.current[day.id] = el} style={{ background: '#fff', borderRadius: 18, marginBottom: 12, overflow: 'hidden', border: '1px solid #eceef2', boxShadow: '0 1px 2px rgba(16,24,40,0.03), 0 10px 24px rgba(16,24,40,0.05)' }}>
-            <button onClick={() => {
-                const opening = !open;
-                setExpanded(opening ? day.id : null);
-                if (!opening) setEditingDay(null);
-              }}
-              style={{ width: '100%', padding: '18px 20px', display: 'flex', alignItems: 'center', gap: 14, background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
-              <div style={{ width: 46, height: 46, borderRadius: 14, background: done ? color : color + '15', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                {done
-                  ? <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                  : <span style={{ fontSize: 16, fontWeight: 800, color }}>{day.id}</span>
-                }
-              </div>
-              <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 16, fontWeight: 700, color: '#111827', marginBottom: 2 }}>{day.name}</div>
-                <div style={{ fontSize: 12, color: '#9ca3af' }}>{day.shortDay} · {day.exercises.length} exercises · {totalSets} sets · {mainCount} main</div>
-              </div>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
-                style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s', flexShrink: 0 }}>
-                <polyline points="6 9 12 15 18 9"/>
-              </svg>
-            </button>
-
-            {open && (
-              <div style={{ padding: '0 20px 18px' }}>
-
-                <div style={{ borderTop: '1px solid #f3f4f6', paddingTop: 14, marginBottom: 14 }}>
-                  {renamingDay === day.id ? (
-                    <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
-                      <input autoFocus value={renameVal} onChange={e => setRenameVal(e.target.value)}
-                        onKeyDown={e => {
-                          if (e.key === 'Enter' && renameVal.trim()) { onRenameDay && onRenameDay(day.id, renameVal.trim()); setRenamingDay(null); }
-                          if (e.key === 'Escape') setRenamingDay(null);
-                        }}
-                        style={{ flex: 1, padding: '8px 12px', borderRadius: 10, border: `1.5px solid ${color}`, background: '#fafafa', color: '#111827', fontSize: 15, fontWeight: 700, fontFamily: 'inherit', outline: 'none' }} />
-                      <button onClick={() => { if (renameVal.trim()) { onRenameDay && onRenameDay(day.id, renameVal.trim()); } setRenamingDay(null); }}
-                        style={{ padding: '8px 14px', borderRadius: 10, background: color, border: 'none', color: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>Save</button>
-                      <button onClick={() => setRenamingDay(null)}
-                        style={{ padding: '8px 12px', borderRadius: 10, background: '#f3f4f6', border: 'none', color: '#6b7280', fontWeight: 600, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>✕</button>
-                    </div>
-                  ) : (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
-                      <span style={{ fontSize: 15, fontWeight: 700, color: '#111827', flex: 1 }}>{day.name}</span>
-                      <button onClick={() => { setRenamingDay(day.id); setRenameVal(day.name); }} title="Rename day"
-                        style={{ width: 28, height: 28, borderRadius: 8, background: color + '15', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/>
-                          <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>
-                        </svg>
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                <div style={{ marginBottom: 14 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 10 }}>
-                    <div>
-                      <span style={{ fontSize: 11, fontWeight: 700, color: '#9ca3af', letterSpacing: '0.06em', textTransform: 'uppercase' }}>Exercises</span>
-                      {editing && <div style={{ fontSize: 10, color: '#9ca3af', marginTop: 2 }}>Hold the grip to reorder · star main lifts</div>}
-                    </div>
-                    <div style={{ display: 'flex', gap: 8 }}>
-                      {editing && (
-                        <button onClick={e => { e.stopPropagation(); setAddingDay(day); }}
-                          style={{ padding: '4px 10px', borderRadius: 8, border: `1.5px solid ${color}`, background: 'transparent', color, fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>Add</button>
-                      )}
-                      <button onClick={e => { e.stopPropagation(); setEditingDay(editing ? null : day.id); }}
-                        style={{ padding: '4px 12px', borderRadius: 8, border: editing ? 'none' : `1.5px solid ${color}`, background: editing ? color : 'transparent', color: editing ? '#fff' : color, fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', transition: 'all 0.15s' }}>
-                        {editing ? 'Done' : 'Edit'}
-                      </button>
-                    </div>
-                  </div>
-
-                  {day.exercises.map((ex, i) => {
-                    const slot = slotOf(ex, i);
-                    const isDragged = dragState?.dayId === day.id && dragState.from === i;
-                    const isTarget  = dragState?.dayId === day.id && dragState.over === i && dragState.from !== i;
-                    return (
-                      <SwipeableExRow key={slot} editing={editing} isLast={i === day.exercises.length - 1} onDelete={() => onDeleteExercise && onDeleteExercise(day.id, slot)}>
-                        <div ref={el => registerRow(day.id, slot, el)}
-                          style={{ display: 'flex', alignItems: 'stretch', gap: 10, padding: editing ? '10px 0' : '11px 0', marginBottom: 0, background: isTarget ? color + '08' : '#fff', opacity: isDragged ? 0.52 : 1, transition: 'background 0.18s, opacity 0.18s' }}>
-                          {editing && (
-                            <button title="Hold and drag to reorder" onPointerDown={e => beginDrag(e, day, i)} onPointerMove={e => updateDrag(e, day)} onPointerUp={() => endDrag(day)} onPointerCancel={() => endDrag(day)}
-                              style={{ width: 30, borderRadius: 10, background: '#f8fafc', border: '1px solid #eef1f4', color: '#9ca3af', cursor: 'grab', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, touchAction: 'none' }}>
-                              <svg width="14" height="18" viewBox="0 0 14 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 3h.01M10 3h.01M4 9h.01M10 9h.01M4 15h.01M10 15h.01"/></svg>
-                            </button>
-                          )}
-                          <div style={{ flex: 1, minWidth: 0 }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: ex.note ? 2 : 0 }}>
-                              <span style={{ fontSize: 14, fontWeight: 700, color: '#111827', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ex.name}</span>
-                              {ex.isMain && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, padding: '2px 6px', borderRadius: 999, background: '#fff7ed', color: '#f97316', fontSize: 10, fontWeight: 800, flexShrink: 0 }}>★ Main</span>}
-                            </div>
-                            {ex.note && <div style={{ fontSize: 11, color, fontWeight: 600 }}>{ex.note}</div>}
-                            {editing && (
-                              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-                                <button onClick={() => toggleMainLift(day.id, slot, ex)}
-                                  style={{ padding: '6px 9px', borderRadius: 9, background: ex.isMain ? '#fff7ed' : '#f3f4f6', border: ex.isMain ? '1.5px solid #fed7aa' : '1.5px solid #e8eaed', color: ex.isMain ? '#f97316' : '#6b7280', fontSize: 11, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>
-                                  {ex.isMain ? '★ Main lift' : '☆ Mark main'}
-                                </button>
-                                <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, fontWeight: 700, color: '#9ca3af' }}>
-                                  Reps
-                                  <input value={ex.repRange} onChange={e => handleRepRangeChange(day.id, slot, e.target.value)}
-                                    style={{ width: 74, padding: '6px 8px', borderRadius: 9, border: `1.5px solid ${color}33`, background: '#fff', color: '#111827', fontSize: 12, fontWeight: 700, fontFamily: 'inherit', outline: 'none' }} />
-                                </label>
-                              </div>
-                            )}
-                          </div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0, marginLeft: 4 }}>
-                            <div style={{ textAlign: 'right' }}>
-                              <span style={{ fontSize: 13, fontWeight: 700, color: '#374151' }}>{ex.sets}×{ex.repRange}</span>
-                              <span style={{ display: 'block', fontSize: 11, color: '#9ca3af' }}>RPE {ex.rpe}</span>
-                            </div>
-                            {editing && (
-                              <button onClick={() => setSwappingEx({ dayId: day.id, slotIdx: slot, ex })} title="Swap exercise"
-                                style={{ width: 32, height: 32, borderRadius: 10, background: color + '15', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                                  <polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 014-4h14"/>
-                                  <polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 01-4 4H3"/>
-                                </svg>
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      </SwipeableExRow>
-                    );
-                  })}
-                </div>
-
-                <button onClick={() => onStartWorkout(day)}
-                  style={{ width: '100%', padding: '13px', borderRadius: 12, background: dayGradient(day.id), color: '#fff', border: 'none', fontWeight: 700, fontSize: 14, fontFamily: 'inherit', cursor: 'pointer', boxShadow: `0 6px 18px ${color}40` }}>
-                  Start {day.name}
-                </button>
-              </div>
-            )}
-          </div>
-        );
-      })}
-
-      <div style={{ background: '#fff', borderRadius: 18, padding: '18px 20px', marginBottom: 8, border: '1px solid #eceef2', boxShadow: '0 1px 2px rgba(16,24,40,0.03), 0 10px 24px rgba(16,24,40,0.05)' }}>
-        <p style={{ fontSize: 12, fontWeight: 700, color: '#9ca3af', letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: 12 }}>Progression rules</p>
-        {[
-          { label: 'Upper compounds', rule: '+2.5 lb when top of rep range hit 2× at target RPE' },
-          { label: 'Lower compounds', rule: '+5 lb same condition' },
-          { label: 'Accessories',     rule: 'Add reps before adding weight' },
-          { label: 'Deload',          rule: 'Every 4-6 weeks or when stalling' },
-        ].map(r => (
-          <div key={r.label} style={{ marginBottom: 10 }}>
-            <span style={{ fontSize: 12, fontWeight: 700, color: ACCENT }}>{r.label} </span>
-            <span style={{ fontSize: 12, color: '#6b7280' }}>{r.rule}</span>
-          </div>
         ))}
       </div>
+      <section className="plan-day">
+        {renamingDay === day.id ? (
+          <form onSubmit={e => {
+            e.preventDefault();
+            if (renameVal.trim()) onRenameDay(day.id, renameVal.trim());
+            setRenamingDay(null);
+          }}>
+            <input autoFocus value={renameVal} aria-label="Day name" onChange={e => setRenameVal(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Escape') setRenamingDay(null); }} />
+            <button className="link-action">Save</button>
+            <button type="button" onClick={() => setRenamingDay(null)}>Cancel</button>
+          </form>
+        ) : (
+          <header>
+            <h2>{day.name}</h2>
+            <button className="icon-control" title="Rename day" aria-label="Rename day"
+              onClick={() => { setRenameVal(day.name); setRenamingDay(day.id); }}>
+              <svg viewBox="0 0 24 24"><path d="M14 5l5 5M4 20l5-1L21 7a2 2 0 0 0-4-4L5 15z"/></svg>
+            </button>
+            <button className="link-action" onClick={() => setEditingDay(editing ? null : day.id)}>{editing ? 'Done' : 'Edit'}</button>
+          </header>
+        )}
+        <p>{day.exercises.length} exercises &middot; {day.exercises.reduce((n, ex) => n + ex.sets, 0)} sets &middot; {day.exercises.filter(ex => ex.isMain).length} starred</p>
+        {day.exercises.map((ex, i) => {
+          const slot = slotOf(ex, i);
+          const swap = () => setSwappingEx({ dayId: day.id, slotIdx: slot, ex });
+          const remove = () => onDeleteExercise(day.id, slot);
+          return (
+            <SwipeableExRow key={rowKey(day.id,slot)} editing={editing} onDelete={remove} isLast={i === day.exercises.length - 1}>
+              <div ref={el => registerRow(day.id, slot, el)}
+                className={'planned-lift' + (dragState?.over === i ? ' drag-over' : '')}>
+                <div className="plan-row">
+                  {editing && <button className="grip" title="Hold and drag to reorder" aria-label={'Reorder ' + ex.name}
+                    onPointerDown={e => beginDrag(e, day, i)} onPointerMove={e => updateDrag(e, day)}
+                    onPointerUp={() => endDrag(day)} onPointerCancel={() => { clearTimeout(dragRef.current.timer); setDragState(null); }}>
+                    <svg viewBox="0 0 24 24">{[5,12,19].flatMap(y => [8,16].map(x => <circle key={x + ':' + y} cx={x} cy={y} r="1.8"/>))}</svg>
+                  </button>}
+                  <button className="star-control" title={ex.isMain ? 'Main lift' : 'Accessory'} aria-label={'Star ' + ex.name}
+                    aria-pressed={ex.isMain} onClick={() => toggleMainLift(day.id, slot, ex)}>
+                    <svg viewBox="0 0 24 24"><path d="M12 2.8 15 9l6.8.9-4.9 4.8 1.2 6.5-6.1-3.1-6.1 3.1 1.2-6.5-4.9-4.8L9 9Z"/></svg>
+                  </button>
+                  <button className="lift-label" onClick={swap}>
+                    <b>{ex.name}</b>
+                    {!editing && <small>{ex.sets} &times; {ex.repRange} reps &middot; {primaryMuscle(ex)} &middot; RPE {ex.rpe}</small>}
+                  </button>
+                  <button className="swap-control" title="Swap exercise" aria-label={'Swap ' + ex.name} onClick={swap}>
+                    <svg viewBox="0 0 24 24"><path d="M3 7h18l-4-4M21 17H3l4 4"/></svg>
+                  </button>
+                </div>
+                {editing && <div className="prescription">
+                  <label>Sets
+                    <select aria-label={'Sets for ' + ex.name} value={ex.sets}
+                      onChange={e => onEditExerciseMeta(day.id, slot, { sets: Number(e.target.value) })}>
+                      {Array.from({ length: Math.max(12, ex.sets) }, (_, k) => <option key={k}>{k + 1}</option>)}
+                    </select>
+                  </label>
+                  <label>Reps
+                    <input defaultValue={ex.repRange} aria-label={'Reps for ' + ex.name}
+                      onKeyDown={e => { if (e.key === 'Enter') e.target.blur(); }}
+                      onBlur={e => {
+                        const range = e.target.value.trim().match(/^([1-9]\d{0,2})(?:\s*[-–]\s*([1-9]\d{0,2}))?$/);
+                        if (!range || Number(range[2]) < Number(range[1])) e.target.value = ex.repRange;
+                        else {
+                          const repRange = range.slice(1).filter(Boolean).join('–');
+                          e.target.value = repRange;
+                          onEditExerciseMeta(day.id, slot, { repRange });
+                        }
+                      }} />
+                  </label>
+                  <button aria-label={'Remove ' + ex.name} title="Remove exercise" onClick={remove}>
+                    <svg viewBox="0 0 24 24"><path d="M3 6h18M6 6l1 15h10l1-15M9 6V3h6v3M10 10v7m4-7v7"/></svg>
+                  </button>
+                </div>}
+              </div>
+            </SwipeableExRow>
+          );
+        })}
+        <div className="plan-actions">
+          <button className="link-action" onClick={() => setAddingDay(day)}>+ Add exercise</button>
+          <button className="ink-action" disabled={!day.exercises.length} onClick={() => onStartWorkout(day)}>Start workout <span aria-hidden="true">&rarr;</span></button>
+        </div>
+      </section>
+        <section className="balance">
+          <header><h2>Set balance</h2><small>Logged / planned</small></header>
+          <p className="balance-method">Each set counts once, toward its primary muscle.</p>
+          {stats.groups.map(g => (
+            <div key={g.name} className="balance-row">
+              <b>{g.name}</b>
+              <div className="bar">
+                <span style={{ width: (100 * g.target / scale) + '%' }} />
+                <i style={{ width: (100 * g.done / scale) + '%' }} />
+              </div>
+              <span><strong>{g.done}</strong> / {g.target}</span>
+            </div>
+          ))}
+          {!stats.groups.length && <small>No planned sets.</small>}
+        </section>
 
       {swappingEx && (
         <SwapSheet exercise={swappingEx.ex} onSwap={handleProgramSwap} onClose={() => setSwappingEx(null)} color={DAY_COLORS[swappingEx.dayId]} />
